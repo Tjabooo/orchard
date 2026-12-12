@@ -4,6 +4,15 @@ All notable changes to this project are listed here ([Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Added
+
+- App looks: `orchard apps-look orchard|restore|status`. Vivaldi and Discord (through pattern's new
+  `tahoe-dark` / `tahoe-light` themes) and Spotify (Spicetify theme `Orchard`) look like macOS while
+  orchard runs, follow Light / Dark, and get their own theme back when you leave. State is saved and
+  the touched files backed up under `~/.local/state/orchard/app-looks/`.
+- `orchard leave`: the rice `leave` hook (restores windows and app looks). Older installs are
+  migrated on the next `look-apply`.
+
 ### Changed
 
 - Keys follow Windows / Linux instead of macOS: Alt+Tab, Alt+F4, Super+S Spotlight, Super+arrows

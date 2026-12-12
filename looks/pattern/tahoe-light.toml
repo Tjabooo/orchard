@@ -1,0 +1,31 @@
+# orchard: macOS Tahoe, Light. A pattern theme (https://github.com/Tjabooo/pattern) that
+# `orchard apps-look` applies while orchard is the active rice. Colours are Apple's light
+# system colours (the accessible variants for text on white).
+name = "Tahoe Light"
+blurb = "orchard: macOS silver and white, system blue"
+order = 91
+light = true
+
+[colors]
+bg = "#ffffff"        # content background
+panel = "#f2f2f4"     # window / sidebar
+raised = "#e8e8eb"    # controls
+line = "#d1d1d6"      # separators
+fg = "#1d1d1f"        # label
+subtext = "#48484c"   # secondary label
+dim = "#8a8a8e"       # tertiary label
+faint = "#c7c7cc"
+accent = "#007aff"    # systemBlue
+accent2 = "#5856d6"   # systemIndigo
+deep = "#0062cc"
+soft = "#5ea8ff"
+alert = "#d70015"
+ok = "#248a3d"
+warn = "#a05a00"
+info = "#0071a4"
+on_accent = "#ffffff"
+shadow = "#c8c8cc"
+
+[vivaldi]
+font = "SF Pro Text"
+radius = 8

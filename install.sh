@@ -162,7 +162,7 @@ hypr=$REPO/hypr/orchard.lua
 target=orchard-session.target
 look=$REPO/bin/orchard look-apply
 enter=$REPO/bin/orchard windows float
-leave=$REPO/bin/orchard windows restore
+leave=$REPO/bin/orchard leave
 EOF
     [[ -f "$CONF/orchard/host.lua" ]] || { cp "$REPO/hypr/host.example.lua" "$CONF/orchard/host.lua"; say "wrote $CONF/orchard/host.lua: set your monitors there"; }
     [[ -f "$CONF/rice/rice.conf" ]] || { mkdir -p "$CONF/rice"; cp "$REPO/rices/rice.conf.example" "$CONF/rice/rice.conf"; say "wrote $CONF/rice/rice.conf: name your current desktop there"; }

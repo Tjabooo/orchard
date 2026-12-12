@@ -57,6 +57,10 @@ from GTK's client-side decorations.
 Tahoe day and night wallpapers, a Terminal.app colour scheme for kitty. Light / Dark / Auto switches
 all of it at once.
 
+**Apps with their own theme follow along:** Vivaldi, Discord (Vencord) and Spotify (Spicetify) get a
+Tahoe look while orchard runs (graphite or silver greys, system blue, SF Pro, rounded corners) and
+their own theme back when you switch away. See [App looks](#app-looks).
+
 ## Install
 
 Needs Hyprland 0.55 or newer with a Lua config (`hyprland.lua`; tested on 0.57), on Arch Linux or
@@ -134,6 +138,27 @@ Exposé, pinch opens Apps.
 
 The Dock's pinned apps, the Finder and Terminal apps (first installed of nautilus / thunar /
 dolphin, and kitty / ghostty / alacritty / foot) and the screenshot folder are in `settings.json`.
+
+## App looks
+
+`orchard apps-look orchard|restore|status` themes the apps that bring their own colours. `rice`
+runs it for you: on entering orchard (and on every Light / Dark switch) and on leaving.
+
+| App | How | When you see it |
+| --- | --- | --- |
+| Vivaldi | [pattern](https://github.com/Tjabooo/pattern) theme `tahoe-dark` / `tahoe-light` (`looks/pattern`), SF Pro, 8 px radius | CSS part in new windows at once; the full theme on the next start through `pattern-vivaldi launch` |
+| Discord (Vencord / Vesktop / Equicord) | pattern renders `looks/discord/tahoe.theme.css` in place of your Discord template (as `<template>@tahoe-*`) | at once (Vencord reloads themes live); stays dark in Light mode |
+| Spotify | Spicetify theme `Orchard` (`looks/spicetify`), scheme `dark` / `light`, applied with `spicetify -n` | next Spotify start (it is never restarted for you) |
+| terminal colours, prompt, MangoHud, … | whatever else your pattern config renders | at once |
+
+Before the first switch it saves the current pattern theme and Spicetify theme / scheme, and copies the
+files it may touch (Vivaldi `Preferences`, the Discord theme, `config-xpui.ini`) to
+`~/.local/state/orchard/app-looks/backup-*` (five kept). `restore` puts back the saved pattern theme
+(unless you picked another one by hand while in orchard) and Spicetify settings. pattern's wallpaper,
+Hyprland colours, kitty reload and background jobs (cursor) are skipped: orchard owns those.
+
+Needs pattern with `set --skip`; without it only Spotify changes. Apps that aren't installed are
+skipped. Log: `~/.local/state/orchard/app-looks/log`.
 
 ## How it works
 

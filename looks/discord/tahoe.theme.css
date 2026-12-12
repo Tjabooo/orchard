@@ -1,0 +1,148 @@
+/**
+ * @name orchard tahoe
+ * @description macOS Tahoe for Discord: graphite greys, SF Pro, system blue, rounded corners. Built on midnight by refact0r.
+ * @author orchard
+ * @version 1.0.0
+ * @source https://github.com/refact0r/midnight-discord
+ */
+
+/* Applied by `orchard apps-look` (through pattern's per-theme template variants) while orchard is
+   the active rice. Discord stays in its own DARK mode, like most Mac Discord setups: midnight is a
+   dark-only base, so orchard's Light appearance keeps this graphite look too. */
+@import url('https://refact0r.github.io/midnight-discord/build/midnight.css');
+
+body {
+	--font: 'SF Pro Text', 'SF Pro', system-ui, sans-serif;
+	--code-font: 'SF Mono', ui-monospace, monospace;
+	font-weight: 400;
+	-webkit-font-smoothing: antialiased;
+
+	/* sizes: macOS spacing and continuous-looking corners */
+	--gap: 8px;
+	--divider-thickness: 1px;
+	--border-thickness: 1px;
+	--radius-sm: 6px;
+	--radius-md: 10px;
+	--radius-lg: 14px;
+
+	/* animations */
+	--animations: on;
+	--list-item-transition: 0.18s ease;
+	--dms-icon-svg-transition: 0.3s ease;
+	--border-hover-transition: 0.18s ease;
+
+	/* top bar: slim, buttons in the channel title bar */
+	--top-bar-height: var(--gap);
+	--top-bar-button-position: titlebar;
+	--top-bar-title-position: off;
+	--subtle-top-bar-title: off;
+
+	/* orchard's hyprbars draws the traffic lights */
+	--custom-window-controls: off;
+	--window-control-size: 14px;
+
+	/* Discord's own home icon on a plain grey tile */
+	--custom-dms-icon: off;
+	--dms-icon-svg-url: url('');
+	--dms-icon-svg-size: 90%;
+	--dms-icon-color-before: var(--text-4);
+	--dms-icon-color-after: var(--text-1);
+	--custom-dms-background: off;
+	--dms-background-image-url: url('');
+	--dms-background-image-size: cover;
+	--dms-background-color: var(--bg-2);
+
+	/* no wallpaper behind Discord: macOS vibrancy would need compositor blur per region */
+	--background-image: off;
+	--background-image-url: url('');
+	--transparency-tweaks: off;
+	--remove-bg-layer: off;
+	--panel-blur: off;
+	--blur-amount: 12px;
+	--bg-floating: #2c2c2e;
+
+	/* chatbar: a rounded field like Messages */
+	--custom-chatbar: aligned;
+	--chatbar-height: 44px;
+	--chatbar-padding: 8px;
+
+	--small-user-panel: on;
+}
+
+:root {
+	--colors: on;
+
+	/* text (Apple label colours, dark) */
+	--text-0: #ffffff;   /* text on blue buttons */
+	--text-1: #ffffff;   /* bright text */
+	--text-2: #f2f2f7;   /* headings */
+	--text-3: #dcdcde;   /* normal text */
+	--text-4: #98989d;   /* icons + channels */
+	--text-5: #6e6e73;   /* muted + timestamps */
+
+	/* backgrounds (window greys) */
+	--bg-1: #48484a;     /* buttons clicked */
+	--bg-2: #3a3a3c;     /* buttons */
+	--bg-3: #1b1b1d;     /* spacing / sidebar frame */
+	--bg-4: #242426;     /* main background */
+	--hover: hsla(0, 0%, 100%, 0.06);
+	--active: hsla(0, 0%, 100%, 0.10);
+	--active-2: hsla(0, 0%, 100%, 0.14);
+	--message-hover: hsla(0, 0%, 0%, 0.14);
+
+	/* accents: systemBlue */
+	--accent-1: #409cff;   /* links + accent text */
+	--accent-2: #0a84ff;   /* unread pills, small bits */
+	--accent-3: #0a84ff;   /* accent buttons */
+	--accent-4: #0077ed;   /* hovered */
+	--accent-5: #0064c8;   /* clicked */
+	--accent-new: var(--red-2);
+	--mention: linear-gradient(to right, color-mix(in hsl, var(--accent-2), transparent 86%) 40%, transparent);
+	--mention-hover: linear-gradient(to right, color-mix(in hsl, var(--accent-2), transparent 92%) 40%, transparent);
+	--reply: linear-gradient(to right, color-mix(in hsl, var(--text-3), transparent 90%) 40%, transparent);
+	--reply-hover: linear-gradient(to right, color-mix(in hsl, var(--text-3), transparent 95%) 40%, transparent);
+
+	/* status dots */
+	--online: var(--green-2);
+	--dnd: var(--red-2);
+	--idle: var(--yellow-2);
+	--streaming: var(--purple-2);
+	--offline: var(--text-5);
+
+	/* borders: hairlines */
+	--border-light: var(--hover);
+	--border: hsla(0, 0%, 100%, 0.08);
+	--border-hover: hsla(211, 100%, 52%, 0.45);
+	--button-border: hsla(0, 0%, 100%, 0.06);
+
+	/* Apple system colours, light to dark */
+	--red-1: #ff8a82;
+	--red-2: #ff453a;
+	--red-3: #ff453a;
+	--red-4: #e0352b;
+	--red-5: #b8241c;
+
+	--green-1: #7ee59a;
+	--green-2: #30d158;
+	--green-3: #30d158;
+	--green-4: #24a646;
+	--green-5: #1a7d34;
+
+	--blue-1: #8ec5ff;
+	--blue-2: #409cff;
+	--blue-3: #0a84ff;
+	--blue-4: #0077ed;
+	--blue-5: #0064c8;
+
+	--yellow-1: #ffe666;
+	--yellow-2: #ffd60a;
+	--yellow-3: #ffd60a;
+	--yellow-4: #e0b800;
+	--yellow-5: #a88a00;
+
+	--purple-1: #d79cf8;
+	--purple-2: #bf5af2;
+	--purple-3: #bf5af2;
+	--purple-4: #a142d6;
+	--purple-5: #7d2fa8;
+}

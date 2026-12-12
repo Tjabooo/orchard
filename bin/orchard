@@ -15,6 +15,10 @@
 #                                               the ones bigger than it. Runs at start + on window open
 #   orchard osd volume|brightness              show the HUD
 #   orchard appearance light|dark              apply Light/Dark to GTK, Qt, icons, Hyprland, kitty
+#                                               and the app looks below
+#   orchard apps-look orchard|restore|status   Tahoe look for Vivaldi, Discord (Vencord) and Spotify
+#                                               (Spicetify) via pattern; restore = what was there before
+#   orchard leave                              rice runs this when switching away from orchard
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
@@ -256,6 +260,8 @@ INI
         gsettings set org.gnome.desktop.wm.preferences button-layout 'close,minimize,maximize:'
     fi
     hyprctl setcursor macOS 24 >/dev/null 2>&1 || true
+    local rf="${XDG_DATA_HOME:-$HOME/.local/share}/rice/orchard.rice"
+    [[ -f "$rf" ]] && grep -q '^leave=.*orchard windows restore$' "$rf" && sed -i "s|^leave=.*|leave=$REPO/bin/orchard leave|" "$rf"
     appearance "$(cat "$STATE/appearance" 2>/dev/null || echo light)"
 }
 
@@ -286,7 +292,153 @@ appearance() {
         ln -sfn "$kt" "$STATE/kitty-theme.conf"
         for s in /tmp/orchard-kitty-*; do [[ -S "$s" ]] && kitty @ --to "unix:$s" set-colors -a -c "$kt" >/dev/null 2>&1 || true; done
     fi
+    # Vivaldi, Discord, Spotify
+    apps_look_bg orchard
 }
+
+# ---- app looks: Vivaldi, Discord, Spotify follow orchard ---------------------------------------
+# Apps that carry their own theme get a Tahoe one while orchard is the active rice:
+#  - through pattern (if installed, with `set --skip`): the tahoe-dark / tahoe-light schemes from
+#    looks/pattern. pattern rewrites Vivaldi's CSS (and its theme on the next `pattern-vivaldi
+#    launch`), Discord's Vencord theme (looks/discord, as a per-theme template variant), the
+#    terminal and prompt colours. Wallpaper, Hyprland colours, kitty and background jobs (cursor)
+#    are left to orchard.
+#  - Spotify (Spicetify): the Orchard theme from looks/spicetify, applied without restarting it.
+# Before the first switch the current state is saved (and the touched files copied to
+# $STATE/app-looks/backup-*); `restore` (run when leaving orchard) puts it back.
+AL="$STATE/app-looks"
+TAHOE_SKIP="hyprland,kitty,background"
+
+pattern_bin() {
+    local p; p="$(command -v pattern 2>/dev/null || true)"
+    [[ -z "$p" && -x "$HOME/.local/bin/pattern" ]] && p="$HOME/.local/bin/pattern"
+    [[ -n "$p" ]] && "$p" --help 2>/dev/null | grep -q -- '--skip' && echo "$p"
+}
+pattern_conf() { echo "${XDG_CONFIG_HOME:-$HOME/.config}/pattern"; }
+# pattern templates that write a Vencord/Vesktop/Equicord theme: "<src path>\t<dst path>"
+pattern_discord_templates() {
+    local c; c="$(pattern_conf)"
+    [[ -f "$c/config.toml" ]] || return 0
+    python3 - "$c" <<'PY'
+import os, sys, tomllib
+conf = sys.argv[1]
+cfg = tomllib.load(open(os.path.join(conf, "config.toml"), "rb"))
+for t in cfg.get("template", []):
+    dst = os.path.expanduser(os.path.expandvars(t.get("dst", "")))
+    if "/themes/" in dst and any(k in dst.lower() for k in ("/vencord/", "/vesktop/", "/equicord/", "/equibop/")):
+        src = t["src"]
+        src = os.path.expanduser(os.path.expandvars(src)) if "/" in src else os.path.join(conf, "templates", src)
+        print(f"{src}\t{dst}")
+PY
+}
+spice_dir() { command -v spicetify >/dev/null && dirname "$(spicetify -c 2>/dev/null)"; }
+spice_get() { spicetify -n config "$1" 2>/dev/null | tail -1; }
+
+apps_look_backup() {
+    local d c src dst p
+    d="$AL/backup-$(date +%Y%m%d-%H%M%S)"; c="${XDG_CONFIG_HOME:-$HOME/.config}"
+    mkdir -p "$d"
+    for p in "$c/vivaldi/Default" "$c/vivaldi/Profile "*; do
+        [[ -f "$p/Preferences" ]] && { mkdir -p "$d/vivaldi/$(basename "$p")"; cp -a "$p/Preferences" "$d/vivaldi/$(basename "$p")/"; }
+    done
+    while IFS=$'\t' read -r src dst; do
+        [[ -f "$dst" ]] && { mkdir -p "$d/discord"; cp -a "$dst" "$d/discord/"; }
+    done < <(pattern_discord_templates)
+    [[ -n "$(spice_dir)" && -f "$(spicetify -c)" ]] && { mkdir -p "$d/spicetify"; cp -a "$(spicetify -c)" "$d/spicetify/"; }
+    # keep the five newest
+    find "$AL" -maxdepth 1 -name 'backup-*' -type d | sort -r | tail -n +6 | xargs -r rm -rf
+}
+
+apps_look_apply() {
+    local mode pat cur src dst sd
+    [[ "$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/rice/active" 2>/dev/null)" == orchard ]] \
+        || { echo "apps-look: orchard isn't the active rice, nothing to do"; return 0; }
+    mode="$(cat "$STATE/appearance" 2>/dev/null || echo light)"
+    [[ "$mode" == dark ]] || mode=light
+    pat="$(pattern_bin || true)"
+    if [[ ! -f "$AL/saved/active" ]]; then
+        apps_look_backup
+        rm -rf "$AL/saved"; mkdir -p "$AL/saved"
+        [[ -n "$pat" ]] && "$pat" current > "$AL/saved/pattern"
+        if [[ -n "$(spice_dir)" ]]; then
+            printf 'current_theme\t%s\ncolor_scheme\t%s\n' "$(spice_get current_theme)" "$(spice_get color_scheme)" > "$AL/saved/spicetify"
+        fi
+        date -Is > "$AL/saved/active"
+    fi
+    # pattern: Vivaldi, Discord, terminal colours
+    if [[ -n "$pat" ]]; then
+        local themes="${XDG_DATA_HOME:-$HOME/.local/share}/pattern/themes"
+        mkdir -p "$themes"
+        ln -sfn "$REPO/looks/pattern/tahoe-dark.toml" "$themes/tahoe-dark.toml"
+        ln -sfn "$REPO/looks/pattern/tahoe-light.toml" "$themes/tahoe-light.toml"
+        while IFS=$'\t' read -r src dst; do   # pattern uses "<template>@<theme>" as-is for that theme
+            ln -sfn "$REPO/looks/discord/tahoe.theme.css" "$src@tahoe-dark"
+            ln -sfn "$REPO/looks/discord/tahoe.theme.css" "$src@tahoe-light"
+        done < <(pattern_discord_templates)
+        cur="$("$pat" current)"
+        if [[ "$cur" != "tahoe-$mode" ]]; then
+            "$pat" set "tahoe-$mode" --no-wallpaper --skip "$TAHOE_SKIP" -q || echo "apps-look: pattern set tahoe-$mode failed"
+        fi
+    else
+        echo "apps-look: pattern (with \`set --skip\`) not found: Vivaldi and Discord keep their look"
+    fi
+    # Spotify
+    sd="$(spice_dir || true)"
+    if [[ -n "$sd" ]]; then
+        mkdir -p "$sd/Themes"
+        if [[ -L "$sd/Themes/Orchard" || ! -e "$sd/Themes/Orchard" ]]; then
+            ln -sfn "$REPO/looks/spicetify/Orchard" "$sd/Themes/Orchard"
+        fi
+        if [[ "$(spice_get current_theme)" != Orchard || "$(spice_get color_scheme)" != "$mode" ]]; then
+            spicetify -n config current_theme Orchard color_scheme "$mode" >/dev/null 2>&1
+            spicetify -n apply >>"$AL/spicetify.log" 2>&1 || echo "apps-look: spicetify apply failed (see $AL/spicetify.log)"
+        fi
+    fi
+    echo "apps-look: tahoe-$mode applied"
+}
+
+apps_look_restore() {
+    local pat saved cur key val
+    [[ -f "$AL/saved/active" ]] || { echo "apps-look: nothing saved, nothing to restore"; return 0; }
+    pat="$(pattern_bin || true)"
+    saved="$(cat "$AL/saved/pattern" 2>/dev/null || true)"
+    if [[ -n "$pat" && -n "$saved" ]]; then
+        cur="$("$pat" current)"
+        # a theme picked by hand while in orchard stays; only our own tahoe goes back
+        if [[ "$cur" == tahoe-* ]]; then
+            "$pat" set "$saved" --no-wallpaper --skip hyprland,background -q || echo "apps-look: pattern set $saved failed"
+        fi
+    fi
+    if [[ -f "$AL/saved/spicetify" && -n "$(spice_dir)" && "$(spice_get current_theme)" == Orchard ]]; then
+        while IFS=$'\t' read -r key val; do
+            [[ -n "$val" ]] && spicetify -n config "$key" "$val" >/dev/null 2>&1
+        done < "$AL/saved/spicetify"
+        spicetify -n apply >>"$AL/spicetify.log" 2>&1 || echo "apps-look: spicetify apply failed (see $AL/spicetify.log)"
+    fi
+    rm -rf "$AL/saved"
+    echo "apps-look: restored${saved:+ ($saved)}"
+}
+
+apps_look() {
+    mkdir -p "$AL"
+    exec 9>"$AL/lock"
+    flock -w 180 9 || { echo "apps-look: busy"; return 1; }
+    case "${1:-orchard}" in
+        orchard|apply) apps_look_apply ;;
+        restore)       apps_look_restore ;;
+        status)
+            if [[ -f "$AL/saved/active" ]]; then
+                echo "orchard app look: on since $(cat "$AL/saved/active") (saved pattern theme: $(cat "$AL/saved/pattern" 2>/dev/null || echo -))"
+            else echo "orchard app look: off"; fi
+            local pat; pat="$(pattern_bin || true)"
+            [[ -n "$pat" ]] && echo "pattern: $("$pat" current)" || echo "pattern: not found (or without set --skip)"
+            if [[ -n "$(spice_dir || true)" ]]; then echo "spicetify: $(spice_get current_theme) / $(spice_get color_scheme)"; fi
+            ;;
+        *) echo "orchard apps-look orchard|restore|status" >&2; return 1 ;;
+    esac
+}
+# the shell and rice call this: don't make them wait for pattern / spicetify
+apps_look_bg() { mkdir -p "$AL"; setsid -f "$REPO/bin/orchard" apps-look "$1" >>"$AL/log" 2>&1 </dev/null; }
 
 # Spotlight file search: plocate (fast, if its database exists), else fd, else find.
 find_files() {
@@ -349,5 +501,7 @@ case "$cmd" in
     idle)       exec hypridle -c "$REPO/hypr/hypridle.conf" ;;
     osd)        ipc osd "$1" ;;
     appearance) appearance "$@" ;;
+    apps-look)  apps_look "$@" ;;
+    leave)      windows restore; apps_look_bg restore ;;
     *) sed -n '2,13p' "$0"; exit 1 ;;
 esac
