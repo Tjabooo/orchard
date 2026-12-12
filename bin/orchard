@@ -408,6 +408,9 @@ apps_look_apply() {
             ln -sfn "$REPO/looks/discord/tahoe.theme.css" "$src@tahoe-dark"
             ln -sfn "$REPO/looks/discord/tahoe.theme.css" "$src@tahoe-light"
         done < <(pattern_discord_templates)
+        # oh-my-posh: Terminal.app's plain `user@host folder %` (ANSI colours: follows kitty light/dark)
+        ln -sfn "$REPO/looks/ohmyposh/tahoe.omp.json" "$(pattern_conf)/templates/prompt.omp.json@tahoe-dark"
+        ln -sfn "$REPO/looks/ohmyposh/tahoe.omp.json" "$(pattern_conf)/templates/prompt.omp.json@tahoe-light"
         cur="$("$pat" current)"
         if [[ "$cur" != "tahoe-$mode" ]]; then
             "$pat" set "tahoe-$mode" --no-wallpaper --skip "$TAHOE_SKIP" -q || echo "apps-look: pattern set tahoe-$mode failed"
