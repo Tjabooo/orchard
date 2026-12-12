@@ -113,6 +113,8 @@ PanelWindow {
         if (!on) p = p.filter(x => x !== id)
         Settings.s.dockPinned = p
     }
+    // tile coordinates are in this (bottom-anchored) window; menus open above the icon
+    function ctx(x, y, items) { Shell.contextMenu(dock.modelData, x, dock.modelData.height - dock.height + y, items, true) }
     function contextFor(it, x, y) {
         const m = []
         if (it.cls) {
@@ -136,7 +138,7 @@ PanelWindow {
         } else if (it.id === "orchard:finder") {
             m.push({ text: "New Finder Window", action: () => Apps.openFinder(Settings.home) })
         }
-        Shell.contextMenu(dock.modelData, x, y, m)
+        dock.ctx(x, y, m)
     }
 
     // ---- view ---------------------------------------------------------------------------
@@ -229,7 +231,7 @@ PanelWindow {
                     maxScale: dock.maxScale
                     mouseX: hoverArea.mx - shelf.x - row.x
                     onActivated: Wm.unminimize(modelData)
-                    onContext: (x, y) => Shell.contextMenu(dock.modelData, x, y, [
+                    onContext: (x, y) => dock.ctx(x, y, [
                         { text: "Open", action: () => Wm.unminimize(modelData) },
                         { text: "Close", action: () => Wm.closeWindow(modelData) }])
                 }
@@ -244,7 +246,7 @@ PanelWindow {
                 maxScale: dock.maxScale
                 mouseX: hoverArea.mx - shelf.x - row.x
                 onActivated: Apps.openFinder(Settings.home + "/Downloads")
-                onContext: (x, y) => Shell.contextMenu(dock.modelData, x, y, [
+                onContext: (x, y) => dock.ctx(x, y, [
                     { text: "Open “Downloads”", action: () => Apps.openFinder(Settings.home + "/Downloads") },
                     { sep: true },
                     { text: "Remove from Dock", enabled: false }])
@@ -258,7 +260,7 @@ PanelWindow {
                 maxScale: dock.maxScale
                 mouseX: hoverArea.mx - shelf.x - row.x
                 onActivated: Apps.openFinder("trash:///")
-                onContext: (x, y) => Shell.contextMenu(dock.modelData, x, y, [
+                onContext: (x, y) => dock.ctx(x, y, [
                     { text: "Open", action: () => Apps.openFinder("trash:///") },
                     { sep: true },
                     { text: "Empty Bin", enabled: Trash.full, action: () => Shell.confirm("emptytrash") }])

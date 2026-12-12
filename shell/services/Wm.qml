@@ -64,6 +64,11 @@ Singleton {
                 const a = ev.data
                 root.activeAddress = (a && a !== ",") ? (a.startsWith("0x") ? a : "0x" + a) : ""
             }
+            // an app's own minimise button (xdg-toplevel / X11 request): "ADDRESS,1"
+            if (n === "minimized") {
+                const [addr, on] = String(ev.data).split(",")
+                if (on === "1" && addr) root.minimize({ address: addr.startsWith("0x") ? addr : "0x" + addr })
+            }
             if (["openwindow", "closewindow", "movewindowv2", "windowtitlev2", "changefloatingmode",
                  "fullscreen", "activewindowv2", "workspacev2", "createworkspacev2", "destroyworkspacev2",
                  "activespecial", "minimized", "pin", "focusedmonv2"].includes(n))
@@ -97,7 +102,7 @@ Singleton {
         if (c.workspace.name.startsWith("special:orchard-"))
             dispatch("hl.dsp.window.move({ workspace = " + q(focusedWorkspace) + ", window = " + sel(c.address) + " })")
         dispatch("hl.dsp.focus({ window = " + sel(c.address) + " })")
-        dispatch("hl.dsp.window.bring_to_top({ window = " + sel(c.address) + " })")
+        dispatch("hl.dsp.window.bring_to_top()")   // 0.57: no arguments, acts on the focused window
     }
     // Clicking an app in the Dock / switcher: unhide its windows, then bring the newest forward.
     function activateApp(cls) {

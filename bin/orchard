@@ -9,6 +9,8 @@
 #   orchard screenshot screen|region|window [--clipboard]
 #   orchard sound <name>                       UI sound (screenshot, trash, volume, alert, login)
 #   orchard quit-app                           close every window of the frontmost app
+#   orchard fit                                shrink floating windows that don't fit their screen
+#                                               (tiled/maximised windows float on the way in)
 #   orchard osd volume|brightness              show the HUD
 #   orchard appearance light|dark              apply Light/Dark to GTK, Qt, icons, Hyprland, kitty
 set -euo pipefail
@@ -56,6 +58,29 @@ if c.get("fullscreen"): run(f'hl.dsp.window.fullscreen({{ mode = "maximized", ac
 if not c["floating"]: run(f'hl.dsp.window.float({{ action = "enable", {sel} }})')
 run(f'hl.dsp.window.resize({{ x = {w}, y = {h}, {sel} }})')
 run(f'hl.dsp.window.move({{ x = {x}, y = {y}, {sel} }})')
+PY
+}
+
+fit() { # floating windows bigger than (or hanging off) the usable area: 80 % of it, centred
+    python3 - <<'PY'
+import json, subprocess
+j = lambda *a: json.loads(subprocess.run(["hyprctl", *a, "-j"], capture_output=True, text=True).stdout)
+def run(s): subprocess.run(["hyprctl", "dispatch", s], capture_output=True)
+mons = {m["id"]: m for m in j("monitors")}
+for c in j("clients"):
+    if not c["mapped"] or not c["floating"] or c.get("fullscreen") or c["workspace"].get("type") != "normal": continue
+    m = mons.get(c["monitor"])
+    if not m: continue
+    s = m["scale"]; mw, mh = round(m["width"] / s), round(m["height"] / s)
+    if m.get("transform", 0) % 2: mw, mh = mh, mw
+    l, t, r, b = m.get("reserved", [0, 0, 0, 0])
+    ax, ay, aw, ah = m["x"] + l, m["y"] + t, mw - l - r, mh - t - b
+    (x, y), (w, h) = c["at"], c["size"]
+    if w <= aw and h <= ah and x >= ax and y >= ay and x + w <= ax + aw and y + h <= ay + ah: continue
+    nw, nh = min(w, round(aw * 0.8)), min(h, round(ah * 0.8))
+    sel = f'window = "address:{c["address"]}"'
+    run(f'hl.dsp.window.resize({{ x = {nw}, y = {nh}, {sel} }})')
+    run(f'hl.dsp.window.move({{ x = {ax + (aw - nw) // 2}, y = {ay + (ah - nh) // 2}, {sel} }})')
 PY
 }
 
@@ -138,13 +163,13 @@ except Exception: print("")')"
     case "$mode" in
         screen) geom="$(hyprctl monitors -j | python3 -c 'import sys,json
 m=next(m for m in json.load(sys.stdin) if m["focused"]); s=m["scale"]
-print(f"{m[\"x\"]},{m[\"y\"]} {round(m[\"width\"]/s)}x{round(m[\"height\"]/s)}")')" ;;
+print("%d,%d %dx%d" % (m["x"], m["y"], round(m["width"]/s), round(m["height"]/s)))')" ;;
         region) geom="$(slurp -d -b '#00000030' -c '#ffffffcc' -s '#ffffff10' -w 1 2>/dev/null)" || exit 0 ;;
         window) geom="$(hyprctl clients -j | python3 -c 'import sys,json
-ws=[m["activeWorkspace"]["id"] for m in json.loads(__import__("subprocess").run(["hyprctl","monitors","-j"],capture_output=True,text=True).stdout)]
+ws=[m["activeWorkspace"].get("id") for m in json.loads(__import__("subprocess").run(["hyprctl","monitors","-j"],capture_output=True,text=True).stdout)]
 for c in json.load(sys.stdin):
-    if c["workspace"]["id"] in ws and c["mapped"] and not c["hidden"]:
-        print(f"{c[\"at\"][0]},{c[\"at\"][1]} {c[\"size\"][0]}x{c[\"size\"][1]}")' | slurp -r 2>/dev/null)" || exit 0 ;;
+    if c["workspace"].get("id") in ws and c["mapped"] and not c["hidden"]:
+        print("%d,%d %dx%d" % (*c["at"], *c["size"]))' | slurp -r 2>/dev/null)" || exit 0 ;;
         *) echo "orchard screenshot: screen|region|window [--clipboard]" >&2; exit 1 ;;
     esac
     [[ -n "$geom" ]] || exit 0
@@ -154,6 +179,7 @@ for c in json.load(sys.stdin):
         sound screenshot
     else
         grim -g "$geom" "$file"
+        wl-copy -t image/png < "$file" || true   # like Windows: on the clipboard too
         sound screenshot
         ipc shot show "$file"
     fi
@@ -290,6 +316,7 @@ case "$cmd" in
     sound)      sound "$@" ;;
     screenshot) screenshot "$@" ;;
     quit-app)   quit_app ;;
+    fit)        fit ;;
     look-apply) look_apply ;;
     windows)    windows "$1" ;;
     find)       find_files "$*" ;;

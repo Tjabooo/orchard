@@ -110,13 +110,13 @@ Item {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: ev => {
             if (ev.button === Qt.RightButton) {
-                const p = tile.mapToItem(null, tile.width / 2 - 30, -tile.sz - 10)
-                tile.context(p.x, Math.max(0, p.y - 260))
+                const p = tile.mapToItem(null, tile.width / 2 - 30, tile.height - tile.sz - 16)
+                tile.context(p.x, p.y)
             } else tile.activated(tile)
         }
         onPressAndHold: ev => {
-            const p = tile.mapToItem(null, tile.width / 2 - 30, -tile.sz - 10)
-            tile.context(p.x, Math.max(0, p.y - 260))
+            const p = tile.mapToItem(null, tile.width / 2 - 30, tile.height - tile.sz - 16)
+            tile.context(p.x, p.y)
         }
     }
 }

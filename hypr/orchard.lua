@@ -219,7 +219,10 @@ local function sh(cmd) return hl.dsp.exec_cmd(cmd) end
 -- apps & windows
 hl.bind("ALT + tab",            global("switcherNext"))                  -- Alt+Tab app switcher
 hl.bind("ALT + SHIFT + tab",    global("switcherPrev"))
-hl.bind("ALT + Alt_L",          global("switcherCommit"), { release = true })
+-- letting go of Alt picks the highlighted app. Hyprland matches a release against the mods held
+-- when the key went down (none, for Alt itself), so this needs ignore_mods; non_consuming lets
+-- apps still see Alt go up.
+hl.bind("Alt_L",                global("switcherCommit"), { release = true, ignore_mods = true, non_consuming = true })
 hl.bind("ALT + escape",         global("switcherCancel"))
 hl.bind("ALT + F4",             hl.dsp.window.close())                   -- Alt+F4 close window
 hl.bind("CTRL + SHIFT + escape", global("forceQuit"))                    -- Ctrl+Shift+Esc Force Quit

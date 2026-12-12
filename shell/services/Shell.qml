@@ -31,8 +31,9 @@ Singleton {
     function closePopup() { popup = ""; menuMode = false; popupData = null }
     // right-click menus (Desktop, Dock): items at a point
     property real popupY: 0
-    function contextMenu(screen, x, y, items) {
-        popupScreen = screen; popupX = x; popupY = y; popupData = items
+    property bool popupAbove: false      // true: popupY is the menu's bottom edge (Dock menus)
+    function contextMenu(screen, x, y, items, above) {
+        popupScreen = screen; popupX = x; popupY = y; popupData = items; popupAbove = !!above
         menuMode = false
         popup = "ctx"
     }

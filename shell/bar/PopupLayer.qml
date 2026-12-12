@@ -79,7 +79,9 @@ PanelWindow {
             if (layer.kind === "nc") return layer.width - item.width - 10
             return Math.max(8, Math.min(Shell.popupRight - item.width + 6, layer.width - item.width - 8))
         }
-        y: Shell.popup === "ctx" ? Math.min(Shell.popupY, layer.height - (item ? item.height : 0) - 6)
+        y: Shell.popup === "ctx"
+            ? (Shell.popupAbove ? Math.max(Theme.barHeight + 3, Shell.popupY - (item ? item.height : 0))
+                                : Math.min(Shell.popupY, layer.height - (item ? item.height : 0) - 6))
             : Theme.barHeight + (layer.kind === "menu" ? 3 : 6)
 
         // open animation: macOS menus appear instantly; panels fade + drop slightly
