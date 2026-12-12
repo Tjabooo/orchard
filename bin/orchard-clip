@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+"""orchard-clip: clipboard history for Spotlight's clipboard mode (Super+V).
+
+  orchard-clip list [N]                 JSON lines: the machines, then each one's newest N entries as
+                                        they arrive (this machine first, at once)
+  orchard-clip thumbs MACHINE ID[@WxH]… decode image entries into the runtime cache; prints
+                                        "MACHINE<TAB>ID<TAB>PATH" per entry (empty PATH = no image)
+  orchard-clip text MACHINE ID          a text entry of this machine, for the preview pane (capped)
+  orchard-clip copy MACHINE ID          put that entry on this machine's clipboard
+
+This machine's history comes from cliphist. Other machines come from archfleet when it's set up
+(~/.config/archfleet/hosts.json, or $ARCHFLEET_HOSTS): its per-machine helper is asked over SSH
+(`archfleet helper --stdin`, the same requests clipdeck makes). Without archfleet, only this
+machine is listed. MACHINE is "local" or a hosts.json alias.
+
+Clipboard data never goes on a command line or into a log. Decoded images live in
+$XDG_RUNTIME_DIR/orchard-clip/ (RAM, this user only) and are dropped once their entry is gone.
+"""
+import base64
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+DEFAULT_HELPER = "~/.local/share/archfleet/archfleet"
+CONNECT_TIMEOUT = 3          # s: an asleep or unreachable machine shows as unavailable after this
+CALL_TIMEOUT = 8             # s: one helper request, connection included
+TEXT_PREVIEW = 4000          # characters of text handed to the preview pane
+PREVIEW_BOX = (720, 480)     # remote images are scaled to fit this (never up)
+KEEP_PER_MACHINE = 80        # cached images per machine
+IMAGE_TYPES = [(b"\x89PNG\r\n\x1a\n", "png", "image/png"), (b"\xff\xd8\xff", "jpg", "image/jpeg"),
+               (b"GIF8", "gif", "image/gif"), (b"BM", "bmp", "image/bmp")]
+
+out_lock = threading.Lock()
+
+
+def emit(obj):
+    with out_lock:
+        sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
+        sys.stdout.flush()
+
+
+def image_type(data):
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp", "image/webp"
+    for magic, ext, mime in IMAGE_TYPES:
+        if data.startswith(magic):
+            return ext, mime
+    return None
+
+
+# ---- machines ------------------------------------------------------------------------------
+def hosts_file():
+    env = os.environ.get("ARCHFLEET_HOSTS")
+    return Path(env) if env else Path.home() / ".config" / "archfleet" / "hosts.json"
+
+
+def remote_nodes():
+    """Other Linux machines from archfleet's hosts.json ([] without archfleet)."""
+    try:
+        nodes = json.loads(hosts_file().read_text())
+    except (OSError, ValueError):
+        return []
+    if not isinstance(nodes, list):
+        return []
+    me = socket.gethostname().split(".")[0].lower()
+    out = []
+    for n in nodes:
+        if not isinstance(n, dict) or not n.get("alias") or str(n["alias"]).startswith("-") or n.get("os", "linux") != "linux":
+            continue
+        if str(n.get("hostname", "")).split(".")[0].lower() == me:
+            continue
+        out.append(n)
+    return out
+
+
+def node_for(machine):
+    for n in remote_nodes():
+        if n["alias"] == machine:
+            return n
+    raise SystemExit(f"orchard-clip: unknown machine {machine}")
+
+
+def call(node, action, value, timeout=CALL_TIMEOUT):
+    """One archfleet helper request over SSH -> its data, or raises RuntimeError."""
+    helper = node.get("helper") or DEFAULT_HELPER
+    remote = f"python3 {helper} --stdin" if helper.endswith(".py") else f"{helper} helper --stdin"
+    argv = ["ssh", "-T", "-o", "BatchMode=yes", "-o", f"ConnectTimeout={CONNECT_TIMEOUT}", node["alias"], remote]
+    request = json.dumps({"action": action, "value": value}).encode()
+    try:
+        r = subprocess.run(argv, input=request, capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("Not responding")
+    except OSError:
+        raise RuntimeError("SSH is not available")
+    try:
+        answer = json.loads(r.stdout)
+    except ValueError:
+        raise RuntimeError("Not reachable" if r.returncode == 255 else "No clipboard helper")
+    if answer.get("ok") is not True:
+        error = str(answer.get("error") or "")
+        raise RuntimeError("No clipboard history" if "cliphist" in error else (error[:80] or "Unavailable"))
+    return answer.get("data")
+
+
+# ---- cache ---------------------------------------------------------------------------------
+def cache_dir(machine):
+    base = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/orchard-{os.getuid()}") / "orchard-clip"
+    d = base / re.sub(r"[^A-Za-z0-9._-]", "_", machine)
+    d.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(base, 0o700)
+    return d
+
+
+def cached(d, entry_id):
+    for f in d.glob(f"{entry_id}.*"):
+        if not f.name.endswith(".part"):
+            return f
+    return None
+
+
+def store(d, entry_id, data):
+    kind = image_type(data)
+    if not kind:
+        return None
+    path = d / f"{entry_id}.{kind[0]}"
+    tmp = d / f"{entry_id}.part"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+    os.replace(tmp, path)
+    return path
+
+
+def prune(machine, live_ids):
+    """Drop cached images whose entry is gone, and the oldest beyond KEEP_PER_MACHINE."""
+    d = cache_dir(machine)
+    files = sorted(d.iterdir(), key=lambda f: f.stat().st_mtime, reverse=True)
+    for i, f in enumerate(files):
+        if f.name.split(".")[0] not in live_ids or i >= KEEP_PER_MACHINE:
+            f.unlink(missing_ok=True)
+
+
+# ---- this machine --------------------------------------------------------------------------
+def cliphist(*args, timeout=6):
+    return subprocess.run(["cliphist", *args], capture_output=True, timeout=timeout)
+
+
+def local_list(limit):
+    try:
+        r = cliphist("list")
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    items = []
+    for line in r.stdout.decode("utf-8", "replace").splitlines():
+        entry_id, _, preview = line.partition("\t")
+        if entry_id.isdigit():
+            items.append({"id": int(entry_id), "preview": preview})
+            if len(items) >= limit:
+                break
+    return items
+
+
+def local_decode(entry_id):
+    r = cliphist("decode", str(entry_id))
+    if r.returncode != 0:
+        raise RuntimeError("That entry is gone")
+    return r.stdout
+
+
+# ---- commands ------------------------------------------------------------------------------
+def cmd_list(limit):
+    nodes = remote_nodes()
+    emit({"type": "machines", "machines": [{"key": "local", "label": "This Mac"}] +
+          [{"key": n["alias"], "label": n.get("hostname") or n.get("label") or n["alias"]} for n in nodes]})
+    items = local_list(limit)
+    if items is None:
+        emit({"type": "unavailable", "machine": "local", "error": "cliphist is not installed"})
+    else:
+        emit({"type": "items", "machine": "local", "items": items})
+        try:
+            prune("local", {str(i["id"]) for i in items})
+        except OSError:
+            pass
+
+    def one(node):
+        try:
+            data = call(node, "clipboard-history", {"limit": limit, "text": True})
+        except RuntimeError as e:
+            emit({"type": "unavailable", "machine": node["alias"], "error": str(e)})
+            return
+        entries = []
+        for e in data if isinstance(data, list) else []:
+            if not isinstance(e, dict) or not isinstance(e.get("id"), int):
+                continue
+            item = {"id": e["id"], "preview": str(e.get("preview", ""))}
+            if isinstance(e.get("text"), str):
+                item["text"] = e["text"][:TEXT_PREVIEW]
+            entries.append(item)
+        emit({"type": "items", "machine": node["alias"], "items": entries})
+        try:
+            prune(node["alias"], {str(i["id"]) for i in entries})
+        except OSError:
+            pass
+
+    if nodes:
+        with ThreadPoolExecutor(len(nodes)) as pool:
+            list(pool.map(one, nodes))
+
+
+def fit(w, h):
+    bw, bh = PREVIEW_BOX
+    s = min(1.0, bw / max(w, 1), bh / max(h, 1))
+    return max(16, round(w * s)), max(16, round(h * s))
+
+
+def cmd_thumbs(machine, specs):
+    d = cache_dir(machine)
+    node = None if machine == "local" else node_for(machine)
+
+    def one(spec):
+        m = re.fullmatch(r"(\d+)(?:@(\d+)x(\d+))?", spec)
+        if not m:
+            return
+        entry_id = m.group(1)
+        path = cached(d, entry_id)
+        if path is None:
+            try:
+                if node is None:
+                    path = store(d, entry_id, local_decode(entry_id))
+                else:
+                    w, h = fit(int(m.group(2) or PREVIEW_BOX[0]), int(m.group(3) or PREVIEW_BOX[1]))
+                    data = call(node, "clipboard-thumbs", {"ids": [int(entry_id)], "w": w, "h": h})
+                    b64 = data.get(entry_id) if isinstance(data, dict) else None
+                    path = store(d, entry_id, base64.b64decode(b64)) if b64 else None
+            except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired):
+                path = None
+        with out_lock:
+            print(f"{machine}\t{entry_id}\t{path or ''}", flush=True)
+
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(one, specs[:40]))
+
+
+def cmd_text(machine, entry_id):
+    if machine != "local" or not entry_id.isdigit():
+        return
+    try:
+        data = local_decode(entry_id)
+    except (RuntimeError, OSError, subprocess.TimeoutExpired):
+        return
+    if image_type(data):
+        return
+    sys.stdout.write(data[: TEXT_PREVIEW * 4].decode("utf-8", "replace")[:TEXT_PREVIEW])
+
+
+def cmd_copy(machine, entry_id):
+    if not entry_id.isdigit():
+        raise SystemExit("orchard-clip: bad entry id")
+    try:
+        if machine == "local":
+            data = local_decode(entry_id)
+        else:
+            data = base64.b64decode(call(node_for(machine), "clipboard-entry", int(entry_id), timeout=20)["data"])
+    except (RuntimeError, OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as e:
+        subprocess.run(["notify-send", "-a", "Clipboard", "Couldn't copy", str(e)[:120]], check=False)
+        raise SystemExit(1)
+    kind = image_type(data)
+    argv = ["wl-copy"] + (["-t", kind[1]] if kind else [])
+    # wl-copy leaves a child serving the selection: don't hand it our pipes
+    p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    p.communicate(data)
+
+
+def main(argv):
+    cmd = argv[0] if argv else ""
+    if cmd == "list":
+        cmd_list(max(1, min(500, int(argv[1]) if len(argv) > 1 and argv[1].isdigit() else 60)))
+    elif cmd == "thumbs" and len(argv) >= 3:
+        cmd_thumbs(argv[1], argv[2:])
+    elif cmd == "text" and len(argv) == 3:
+        cmd_text(argv[1], argv[2])
+    elif cmd == "copy" and len(argv) == 3:
+        cmd_copy(argv[1], argv[2])
+    else:
+        print(__doc__.strip(), file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except BrokenPipeError:
+        sys.exit(0)
