@@ -33,8 +33,8 @@ PanelWindow {
     onVisibleChanged: {
         if (!visible) return
         const q = Shell.spotlightQuery
-        mode = q === "emoji" ? "emoji" : "all"
-        field.text = q === "emoji" ? "" : q
+        mode = q === "emoji" || q === "clipboard" ? q : "all"     // Shell.openSpotlight("clipboard"): history
+        field.text = mode === "all" ? q : ""
         field.forceActiveFocus()
         field.selectAll()
         sel = 0
@@ -115,7 +115,10 @@ PanelWindow {
         stdout: StdioCollector {
             onStreamFinished: win.clipHits = text.split("\n").filter(x => x).map(l => {
                 const t = l.split("\t").slice(1).join("\t")
-                return { kind: "clip", title: t.slice(0, 120), sub: t.startsWith("[[ binary") ? "Image" : "Text", line: l, glyph: "doc.on.clipboard" }
+                // cliphist shows images as "[[ binary data 157 KiB png 832x533 ]]"
+                const img = t.match(/^\[\[ binary data ([\d.]+ \w+) (\w+) (\d+)x(\d+) \]\]$/)
+                const title = img ? img[2].toUpperCase() + " image, " + img[3] + " × " + img[4] + " (" + img[1] + ")" : t.slice(0, 120)
+                return { kind: "clip", title: title, sub: img || t.startsWith("[[ binary") ? "Image" : "Text", line: l, glyph: "doc.on.clipboard" }
             })
         }
     }

@@ -9,6 +9,7 @@ Item {
 
     G { name: "spotlight";      onPressed: Shell.toggleSpotlight() }
     G { name: "emoji";          onPressed: Shell.openSpotlight("emoji") }
+    G { name: "clipboard";      onPressed: Shell.spotlightOpen && Shell.spotlightQuery === "clipboard" ? Shell.spotlightOpen = false : Shell.openSpotlight("clipboard") }
     G { name: "launchpad";      onPressed: Shell.toggleLaunchpad() }
     G { name: "mission";        onPressed: Shell.toggleMission() }
     G { name: "appExpose";      onPressed: { Shell.exposeApp = Wm.activeClass; Shell.toggleMission() } }

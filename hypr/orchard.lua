@@ -296,6 +296,7 @@ hl.bind("SUPER + L",            sh(orch .. "lock"))                      -- Supe
 hl.bind("SUPER + S",            global("spotlight"))                     -- Super+S Spotlight (search)
 hl.bind("SUPER + E",            sh("xdg-open " .. HOME))                 -- Super+E Finder
 hl.bind("SUPER + period",       global("emoji"))                         -- Super+. emoji
+hl.bind("SUPER + V",            global("clipboard"))                     -- Super+V clipboard history (Spotlight)
 hl.bind("CTRL + ALT + T",       sh(BIN .. "orchard-term"))               -- Ctrl+Alt+T terminal
 hl.bind("SUPER + mouse:272",    hl.dsp.window.drag(),   { mouse = true })  -- Super-drag moves
 hl.bind("SUPER + mouse:273",    hl.dsp.window.resize(), { mouse = true })
