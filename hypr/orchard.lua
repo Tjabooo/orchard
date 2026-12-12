@@ -210,8 +210,9 @@ local function fit_new(w)
     hl.dispatch(hl.dsp.window.resize({ x = nw, y = nh, window = w }))
     hl.dispatch(hl.dsp.window.move({ x = math.floor(ax + (aw - nw) / 2), y = math.floor(ay + (ah - nh) / 2), window = w }))
 end
--- orchard-snap (plugins/orchard-snap, built by `orchard build-plugins`): dragged windows stop at
--- the menu bar, and letting go at the very top of a screen calls this to fill it (Windows'
+-- orchard-snap (plugins/orchard-snap, built by `orchard build-plugins`): Mac window edges (resize
+-- from the side you grab, title bar included), X11 title-bar drags (Steam), dragged windows stop
+-- at the menu bar, and letting go at the very top of a screen calls this to fill it (Windows'
 -- drag-to-top). Dragging a filled window away un-fills it and keeps the grab point.
 function orchard_snap_top(addr)
     hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "set", window = "address:" .. addr }))
@@ -226,6 +227,11 @@ do
     local snap = (os.getenv("XDG_DATA_HOME") or (HOME .. "/.local/share")) .. "/orchard/plugins/orchard-snap.so"
     local f = io.open(snap)
     if f then f:close(); pcall(hl.plugin.load, snap) end
+    for _, p in ipairs(hl.get_loaded_plugins and hl.get_loaded_plugins() or {}) do
+        -- it does the edge resizing (one axis per side, title bar included): Hyprland's own
+        -- border resize would grab the nearest corner first
+        if p.name == "orchard-snap" then hl.config({ general = { resize_on_border = false, hover_icon_on_border = false } }) end
+    end
 end
 
 ------------------------------------------------------------------
@@ -267,7 +273,7 @@ if exists(PLUGIN_DIR .. "hyprbars.so") and pcall(hl.plugin.load, PLUGIN_DIR .. "
     -- (Spotify, terminals, most Electron/Qt/X11 apps) gets one, so every window can be closed,
     -- minimised and moved. Unsure about an app? Leave it out: a bar too many beats none.
     hl.window_rule({ name = "bars-off-csd", ["hyprbars:no_bar"] = true, match = { class =
-        "^(vivaldi.*|chromium|google-chrome.*|brave-browser|firefox|librewolf|zen.*|discord|vesktop|com.t3tools.T3Code|code|code-oss|Code|cursor|org.quickshell|quickshell|org.gnome.*|com.mitchellh.ghostty)$" } })
+        "^(vivaldi.*|chromium|google-chrome.*|brave-browser|firefox|librewolf|zen.*|discord|vesktop|com.t3tools.T3Code|code|code-oss|Code|cursor|steam|org.quickshell|quickshell|org.gnome.*|com.mitchellh.ghostty)$" } })
     if host.no_title_bar then
         hl.window_rule({ name = "bars-off-host", ["hyprbars:no_bar"] = true, match = { class = host.no_title_bar } })
     end
