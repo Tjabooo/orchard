@@ -117,10 +117,37 @@ Singleton {
     function closeActive() { dispatch("hl.dsp.window.close()") }
     function quitApp(cls) { for (const w of windowsOf(cls)) closeWindow(w) }
     function forceQuit(c) { if (c && c.pid > 0) Quickshell.execDetached(["kill", "-9", String(c.pid)]) }
+    // The client list is refreshed on events, and Hyprland sends none when a window is moved or
+    // resized: ask for the current geometry before animating from it.
+    property var freshWaiters: []
+    function withFresh(c, fn) {
+        freshWaiters.push(list => fn((list && list.find(w => w.address === c.address)) || c))
+        if (!freshProc.running) freshProc.running = true
+    }
+    function flushFresh(list) {
+        const ws = freshWaiters
+        freshWaiters = []
+        for (const w of ws) w(list)
+    }
+    Process {
+        id: freshProc
+        command: ["hyprctl", "clients", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let list = null
+                try { list = JSON.parse(text) } catch (e) {}
+                if (list) root.clients = list.filter(c => c.mapped && c["class"] !== "" && !c.title.startsWith("orchard-"))
+                root.flushFresh(list)
+            }
+        }
+        onExited: if (root.freshWaiters.length) root.flushFresh(null)
+    }
     function minimize(c) {
         c = c || activeClient
         if (!c) return
-        c = clients.find(w => w.address === c.address) || c
+        withFresh(c, fresh => minimizeNow(fresh))
+    }
+    function minimizeNow(c) {
         // remember its Space and screen: restoring puts it back there, like macOS
         if (c.workspace && !String(c.workspace.name).startsWith("special:"))
             minFrom[c.address] = { workspace: c.workspace.name, monitor: c.monitor }
@@ -142,7 +169,9 @@ Singleton {
     }
     property var minFrom: ({})          // address → { workspace, monitor } it was minimised from
     function unminimize(c) {
-        if (!c) return
+        if (c) withFresh(c, fresh => unminimizeNow(fresh))
+    }
+    function unminimizeNow(c) {
         const from = minFrom[c.address]
         const back = () => {
             delete minFrom[c.address]

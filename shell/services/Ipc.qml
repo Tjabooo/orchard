@@ -35,6 +35,11 @@ Item {
         function brightness(): void { Sys.refreshBrightness(); Shell.showOsd("brightness") }
         function keyboard(): void { Shell.showOsd("keyboard") }
     }
+    IpcHandler {                         // one window by address ("0x…"), not the focused one
+        target: "window"
+        function minimize(address: string): void { const c = Wm.clients.find(w => w.address === address); if (c) Wm.minimize(c) }
+        function restore(address: string): void { const c = Wm.clients.find(w => w.address === address); if (c) Wm.unminimize(c) }
+    }
     IpcHandler {
         target: "shot"
         function show(path: string): void { Shell.showShot(path) }

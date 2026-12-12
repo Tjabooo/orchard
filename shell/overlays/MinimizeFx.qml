@@ -42,6 +42,11 @@ PanelWindow {
     }
     function begin() {
         if (!job || started) return
+        // `frame` is never drawn before this point (nothing visible uses it), so it has never
+        // grabbed while live; once `started` turns it non-live it only grabs on request. Without
+        // this, only the first animation after the shell starts had a picture, all later ones
+        // drew an empty texture and the window just faded away.
+        frame.scheduleUpdate()
         started = true
         giveUp.stop()
         if (!job.restore) {
@@ -107,7 +112,8 @@ PanelWindow {
         id: frame
         sourceItem: win.cacheUrl ? cached : shot
         hideSource: true
-        // frozen from the moment the window is swapped away (the restore still is static anyway)
+        // frozen from the moment the animation starts (begin() asks for that one grab), so the
+        // window can be swapped away underneath; the restore still is static anyway
         live: !win.started || !!win.cacheUrl
         visible: false
     }
@@ -128,10 +134,11 @@ PanelWindow {
         fragmentShader: Qt.resolvedUrl("../shaders/genie.frag.qsb")
     }
 
-    // scale
-    ShaderEffectSource {
+    // scale: a ShaderEffect (default shaders) draws the texture; a ShaderEffectSource of the
+    // hidden `frame` would draw nothing
+    ShaderEffect {
         visible: win.started && !win.genie
-        sourceItem: frame
+        property variant source: frame
         readonly property real tw: win.job ? win.job.tw : 48
         readonly property real th: tw * shot.height / Math.max(1, shot.width)
         x: win.job ? shot.x + (win.job.tx - tw / 2 - shot.x) * win.p : 0
