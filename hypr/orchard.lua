@@ -194,13 +194,31 @@ hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 2.6, bezier = 
 ------------------------------------------------------------------
 -- WINDOWS  (everything floats, like a Mac; ⌃🌐 arrows / Window menu tile on request)
 ------------------------------------------------------------------
-hl.window_rule({ name = "mac-float", match = { class = ".*" }, float = true, center = true })
+-- No `center` here: Hyprland already centres Wayland windows and X11 windows that ask for 0,0,
+-- and `center` would only override X11 apps that place themselves. That broke two things: X11
+-- popup menus (override-redirect, e.g. Steam's) were pulled to the middle of the screen, and
+-- apps that ignore move events while mapping (SDL3, so Steam) kept the position they asked for,
+-- so every menu opened off by the distance Hyprland had moved the window.
+hl.window_rule({ name = "mac-float", match = { class = ".*" }, float = true })
+
+-- X11 apps don't always hear about a move made while they map (SDL3 mutes move events then), so
+-- after the app has settled, nudge it 1 px and back: each same-size move sends the client a
+-- synthetic ConfigureNotify with its real position (ICCCM), and menus open where they belong.
+local function x11_resync(w)
+    local ok, mapped = pcall(function() return w.mapped end)
+    if not ok or not mapped then return end
+    local sel = "address:" .. w.address
+    hl.dispatch(hl.dsp.window.move({ x = 1, y = 0, relative = true, window = sel }))
+    hl.dispatch(hl.dsp.window.move({ x = -1, y = 0, relative = true, window = sel }))
+end
 
 -- Apps that remember a huge size (maximised on another desktop, or just big) open at most 90 %
 -- of the free area (between the menu bar and the Dock), centred in it, so there is always a
 -- margin around a new window. Runs before the window's first frame, so nothing jumps.
 local function fit_new(w)
     if not w or not w.floating or (w.fullscreen or 0) > 0 or not w.monitor then return end
+    -- untitled X11 windows are popups (menus, tooltips, drag icons): the app places those itself
+    if w.xwayland and (w.title or "") == "" then return end
     local m, r = w.monitor, w.monitor.reserved or {}
     local s = m.scale or 1
     local ax, ay = m.x + (r.left or 0), m.y + (r.top or 0)
@@ -212,6 +230,7 @@ local function fit_new(w)
     local nw, nh = math.min(cw, mw), math.min(ch, mh)
     hl.dispatch(hl.dsp.window.resize({ x = nw, y = nh, window = w }))
     hl.dispatch(hl.dsp.window.move({ x = math.floor(ax + (aw - nw) / 2), y = math.floor(ay + (ah - nh) / 2), window = w }))
+    if w.xwayland then hl.timer(function() x11_resync(w) end, { timeout = 400, type = "oneshot" }) end
 end
 -- orchard-snap (plugins/orchard-snap, built by `orchard build-plugins`): Mac window edges (resize
 -- from the side you grab, title bar included), X11 title-bar drags (Steam), dragged windows stop
