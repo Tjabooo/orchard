@@ -39,6 +39,7 @@ Singleton {
     property var _cache: ({})
     function entryFor(cls) {
         if (!cls) return null
+        if (isWrapper(cls)) return wrappedEntry(cls)
         if (_cache[cls] !== undefined) return _cache[cls]
         let e = DesktopEntries.byId(cls) || DesktopEntries.byId(cls.toLowerCase())
             || DesktopEntries.heuristicLookup(cls)
@@ -48,6 +49,22 @@ Singleton {
     Connections {
         target: DesktopEntries
         function onApplicationsChanged() { root._cache = {} }
+    }
+
+    // Windows whose class names a wrapper, not the app inside it (a game run in gamescope):
+    // the app is found by the window's title instead ("Counter-Strike 2" -> Steam's
+    // "Counter-Strike 2.desktop" and its logo). Not cached: the title can change.
+    function isWrapper(cls) { return /^gamescope$/i.test(cls) }
+    function wrappedEntry(cls) {
+        const w = Wm.clients.find(c => c["class"] === cls && c.title)
+        if (!w) return null
+        const t = w.title.trim().toLowerCase()
+        return all.find(e => e.name.toLowerCase() === t) ?? null
+    }
+    // Steam games under XWayland are steam_app_<appid>; Steam installs their icon as steam_icon_<appid>.
+    function steamIcon(cls) {
+        const m = /^steam_app_(\d+)$/.exec(cls || "")
+        return m ? "steam_icon_" + m[1] : ""
     }
 
     function isFinder(cls) {
@@ -72,7 +89,7 @@ Singleton {
         if (isFinder(cls)) return "file-manager"
         if (isTerminal(cls)) return "utilities-terminal"
         const e = entryFor(cls)
-        return e && e.icon ? e.icon : (cls || "application-x-executable")
+        return e && e.icon ? e.icon : (steamIcon(cls) || cls || "application-x-executable")
     }
     function icon(name) {
         if (!name) return Quickshell.iconPath("application-x-executable", true)
