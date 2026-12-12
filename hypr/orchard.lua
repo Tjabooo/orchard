@@ -79,6 +79,8 @@ for k, v in pairs(host.env or {}) do hl.env(k, v) end
 hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE ELECTRON_OZONE_PLATFORM_HINT QT_QPA_PLATFORM XCURSOR_THEME XCURSOR_SIZE && " .. BIN .. "rice session-start orchard")
     if host.lock_on_start then hl.exec_cmd(orch .. "lock --immediate") end
+    -- Hyprland loads its cursor before the config's hl.env runs, so set it again explicitly
+    hl.exec_cmd("hyprctl setcursor macOS " .. (host.cursor_size or 24))
 end)
 hl.on("hyprland.shutdown", function()
     hl.exec_cmd("systemctl --user stop orchard-session.target")
@@ -265,7 +267,7 @@ if exists(PLUGIN_DIR .. "hyprbars.so") and pcall(hl.plugin.load, PLUGIN_DIR .. "
     -- (Spotify, terminals, most Electron/Qt/X11 apps) gets one, so every window can be closed,
     -- minimised and moved. Unsure about an app? Leave it out: a bar too many beats none.
     hl.window_rule({ name = "bars-off-csd", ["hyprbars:no_bar"] = true, match = { class =
-        "^(vivaldi.*|chromium|google-chrome.*|brave-browser|firefox|librewolf|zen.*|discord|vesktop|com.t3tools.T3Code|code|code-oss|Code|cursor|steam|org.quickshell|quickshell|org.gnome.*|com.mitchellh.ghostty)$" } })
+        "^(vivaldi.*|chromium|google-chrome.*|brave-browser|firefox|librewolf|zen.*|discord|vesktop|com.t3tools.T3Code|code|code-oss|Code|cursor|org.quickshell|quickshell|org.gnome.*|com.mitchellh.ghostty)$" } })
     if host.no_title_bar then
         hl.window_rule({ name = "bars-off-host", ["hyprbars:no_bar"] = true, match = { class = host.no_title_bar } })
     end
