@@ -11,7 +11,13 @@ local data  = (os.getenv("XDG_DATA_HOME") or (HOME .. "/.local/share")) .. "/ric
 local function unload_orchard_plugins()
     local dir = (os.getenv("XDG_DATA_HOME") or (HOME .. "/.local/share")) .. "/orchard/plugins/"
     for _, p in ipairs(hl.get_loaded_plugins and hl.get_loaded_plugins() or {}) do
-        if p.name == "hyprbars" or p.name == "orchard-snap" then hl.exec_cmd("hyprctl plugin unload " .. dir .. p.name .. ".so") end
+        if p.name == "hyprbars" then hl.exec_cmd("hyprctl plugin unload " .. dir .. "hyprbars.so") end
+        -- a live update loads orchard-snap from ~/.cache/orchard/live/ (a fresh path, since Hyprland
+        -- won't reload a path it already has): try those too, a path that isn't loaded just fails
+        if p.name == "orchard-snap" then
+            local cache = (os.getenv("XDG_CACHE_HOME") or (HOME .. "/.cache")) .. "/orchard/live/"
+            hl.exec_cmd("for p in '" .. dir .. "orchard-snap.so' '" .. cache .. "'orchard-snap-*.so; do hyprctl plugin unload \"$p\"; done")
+        end
     end
 end
 
