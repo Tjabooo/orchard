@@ -78,6 +78,7 @@ Singleton {
             property bool tileByDefault: false
             // Notifications
             property bool doNotDisturb: false
+            property bool hideChatWhenSharing: true   // no Discord banners while the screen is shared
             // Screenshots
             property string screenshotDir: ""       // empty = ~/Desktop
             property bool screenshotThumbnail: true

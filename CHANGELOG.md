@@ -10,6 +10,9 @@ All notable changes to this project are listed here ([Keep a Changelog](https://
 
 ### Added
 
+- Discord banners and sounds stay quiet while the screen is shared (portal capture by anything
+  but an always-on recorder like OBS); they still land in Notification Center. Toggle in Settings → Focus.
+
 - App looks: `orchard apps-look orchard|restore|status`. Vivaldi and Discord (through pattern's new
   `tahoe-dark` / `tahoe-light` themes) and Spotify (Spicetify theme `Orchard`) look like macOS while
   orchard runs, follow Light / Dark, and get their own theme back when you leave. State is saved and

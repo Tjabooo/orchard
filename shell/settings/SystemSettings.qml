@@ -656,6 +656,11 @@ FloatingWindow {
                 SRow { label: "Do Not Disturb"; glyph: "moon.fill"; iconColor: "#5e5ce6"; last: true
                     MacSwitch { checked: Settings.s.doNotDisturb; onToggled: v => Settings.s.doNotDisturb = v } }
             }
+            SGroup {
+                footer: Notifs.screenShared ? "Your screen is being shared right now." : "Discord messages still go to Notification Center, just without a banner or sound."
+                SRow { label: "Hide Discord while sharing the screen"; glyph: "rectangle.on.rectangle"; iconColor: "#5e5ce6"; last: true
+                    MacSwitch { checked: Settings.s.hideChatWhenSharing; onToggled: v => Settings.s.hideChatWhenSharing = v } }
+            }
         }
     }
 

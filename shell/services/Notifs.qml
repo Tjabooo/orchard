@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Services.Notifications
+import Quickshell.Services.Pipewire
 import qs.config
 
 // The notification daemon (org.freedesktop.Notifications): banners + Notification Center.
@@ -12,6 +13,18 @@ Singleton {
     // newest first; each: { id, n (Notification), app, title, body, icon, image, time, urgency, actions }
     property var list: []
     property var banners: []          // currently showing as banners (subset of list ids)
+
+    // Screen sharing = the Hyprland portal feeds a video stream to something other than an
+    // always-on recorder (OBS keeps a capture running on some machines, so "any cast" is useless).
+    readonly property var recorders: /^(obs|gpu-screen-recorder|wf-recorder)/i
+    readonly property var screenReaders: Pipewire.linkGroups.values
+        .filter(g => g.source && g.target && /xdg-desktop-portal/i.test(g.source.name)).map(g => g.target.name)
+    readonly property bool screenShared: screenReaders.some(name => !root.recorders.test(name))
+    // apps whose banners stay quiet while the screen is shared (they still land in Notification Center)
+    function hiddenWhileSharing(n) {
+        if (!Settings.s.hideChatWhenSharing || !root.screenShared) return false
+        return /^(discord|vesktop|webcord|vencord)/i.test(n.desktopEntry || n.appName || "")
+    }
 
     function appIcon(n) {
         if (n.appIcon) return n.appIcon.startsWith("/") || n.appIcon.startsWith("file:") || n.appIcon.startsWith("image:")
@@ -40,7 +53,7 @@ Singleton {
                 actions: n.actions
             }
             root.list = [item].concat(root.list.filter(x => x.id !== n.id)).slice(0, 80)
-            if (!Settings.s.doNotDisturb || n.urgency === NotificationUrgency.Critical) {
+            if ((!Settings.s.doNotDisturb || n.urgency === NotificationUrgency.Critical) && !root.hiddenWhileSharing(n)) {
                 root.banners = [n.id].concat(root.banners.filter(x => x !== n.id)).slice(0, 4)
                 Shell.sound("message")
             }

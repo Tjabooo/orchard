@@ -21,6 +21,8 @@ Item {
         function popup(id: string, x: real): void { Shell.openPopup(id, Shell.mainScreen, x, x + 30) }
         function appearance(mode: string): void { Settings.s.appearance = mode }
         function dock(): void { Settings.s.dockAutohide = !Settings.s.dockAutohide }
+        function screenShared(): bool { return Notifs.screenShared }
+        function screenReaders(): string { return Notifs.screenReaders.join(", ") }
     }
     IpcHandler {
         target: "switcher"
