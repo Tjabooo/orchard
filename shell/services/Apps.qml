@@ -108,8 +108,11 @@ Singleton {
         if (id === "orchard:launchpad") { Shell.toggleLaunchpad(); return }
         launch(DesktopEntries.byId(id))
     }
+    // Finder = the default file manager, launched directly: xdg-open hands URIs like trash:///
+    // to whatever claims the scheme (often nobody, so the browser).
     function openFinder(path) {
-        Wm.exec("xdg-open " + JSON.stringify(path || Settings.home))
+        const p = JSON.stringify(path || Settings.home)
+        Wm.exec("sh -c 'fm=$(xdg-mime query default inode/directory); if [ -n \"$fm\" ]; then exec gtk-launch \"${fm%.desktop}\" \"$1\"; else exec xdg-open \"$1\"; fi' _ " + p)
     }
     function openTerminal() { if (terminal) launch(terminal) }
 
