@@ -1,0 +1,13 @@
+[Unit]
+Description=orchard idle: dim, lock, display sleep (hypridle)
+PartOf=orchard-session.target
+After=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+ExecStart=%h/.local/bin/orchard idle
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=orchard-session.target

@@ -1,0 +1,112 @@
+# macOS Tahoe Lock Screen. `orchard lock` fills in @WALLPAPER@ / @NAME@ / @AVATAR@.
+general {
+    hide_cursor = false
+    grace = 0
+    ignore_empty_input = true
+    immediate_render = true
+}
+
+animations {
+    enabled = true
+    bezier = mac, 0.25, 0.1, 0.25, 1
+    animation = fadeIn, 1, 4, mac
+    animation = fadeOut, 1, 4, mac
+    animation = inputFieldDots, 1, 2, mac
+}
+
+background {
+    monitor =
+    path = @WALLPAPER@
+    blur_passes = 0
+    brightness = 0.92
+    contrast = 1.0
+}
+
+# date, then the big time (Tahoe puts them at the top)
+label {
+    monitor =
+    text = cmd[update:60000] date +"%A %-d %B"
+    color = rgba(255, 255, 255, 0.92)
+    font_size = 22
+    font_family = SF Pro Display Semibold
+    position = 0, -90
+    halign = center
+    valign = top
+    shadow_passes = 2
+    shadow_size = 3
+    shadow_color = rgba(0, 0, 0, 0.25)
+}
+label {
+    monitor =
+    text = cmd[update:1000] date +"%H:%M"
+    color = rgba(255, 255, 255, 0.95)
+    font_size = 112
+    font_family = SF Pro Rounded Semibold
+    position = 0, -122
+    halign = center
+    valign = top
+    shadow_passes = 2
+    shadow_size = 4
+    shadow_color = rgba(0, 0, 0, 0.22)
+}
+
+# user
+image {
+    monitor =
+    path = @AVATAR@
+    size = 64
+    rounding = -1
+    border_size = 0
+    position = 0, 168
+    halign = center
+    valign = bottom
+}
+label {
+    monitor =
+    text = @NAME@
+    color = rgba(255, 255, 255, 0.95)
+    font_size = 15
+    font_family = SF Pro Text Semibold
+    position = 0, 132
+    halign = center
+    valign = bottom
+    shadow_passes = 2
+    shadow_size = 3
+    shadow_color = rgba(0, 0, 0, 0.3)
+}
+
+input-field {
+    monitor =
+    size = 200, 32
+    outline_thickness = 1
+    dots_size = 0.22
+    dots_spacing = 0.35
+    dots_center = true
+    dots_rounding = -1
+    outer_color = rgba(255, 255, 255, 0.28)
+    inner_color = rgba(255, 255, 255, 0.18)
+    font_color = rgba(255, 255, 255, 1.0)
+    font_family = SF Pro Text
+    fade_on_empty = false
+    placeholder_text = <span foreground="##ffffffb0">Enter Password</span>
+    hide_input = false
+    rounding = -1
+    check_color = rgba(255, 255, 255, 0.4)
+    fail_color = rgba(255, 90, 90, 0.6)
+    fail_text = <span foreground="##ffffffd0">Incorrect password</span>
+    fail_timeout = 2000
+    capslock_color = rgba(255, 255, 255, 0.5)
+    position = 0, 84
+    halign = center
+    valign = bottom
+}
+
+label {
+    monitor =
+    text = Touch ID or Enter Password
+    color = rgba(255, 255, 255, 0.0)
+    font_size = 11
+    position = 0, 60
+    halign = center
+    valign = bottom
+}

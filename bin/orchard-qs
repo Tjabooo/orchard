@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Runs Quickshell: the system package if it is installed, else the user-local copy that
+# install.sh unpacks into ~/.local/opt/quickshell (no root needed).
+set -euo pipefail
+if command -v quickshell >/dev/null 2>&1 && [[ "$(command -v quickshell)" != "$HOME/.local/bin/"* ]]; then
+    exec quickshell "$@"
+fi
+QS="${ORCHARD_QS_PREFIX:-$HOME/.local/opt/quickshell}/usr"
+[[ -x "$QS/bin/quickshell" ]] || { echo "orchard-qs: Quickshell not found (run install.sh)" >&2; exit 1; }
+export LD_LIBRARY_PATH="$QS/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export QML_IMPORT_PATH="$QS/lib/qt6/qml${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
+export QML2_IMPORT_PATH="$QML_IMPORT_PATH"
+exec "$QS/bin/quickshell" "$@"

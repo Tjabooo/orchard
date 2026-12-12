@@ -1,0 +1,42 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.config
+
+// `orchard ipc <target> <fn>` / `qs ipc call …` entry points used by the Hyprland binds.
+Item {
+    IpcHandler {
+        target: "shell"
+        function spotlight(): void { Shell.toggleSpotlight() }
+        function launchpad(): void { Shell.toggleLaunchpad() }
+        function mission(): void { Shell.toggleMission() }
+        function forceQuit(): void { Shell.closeAll(); Shell.forceQuitOpen = true }
+        function settings(pane: string): void { Shell.openSettings(pane) }
+        function about(): void { Shell.openAbout("") }
+        function controlCenter(): void { Shell.togglePopup("cc", Quickshell.screens[0], 0, 99999) }
+        function notifications(): void { Shell.togglePopup("nc", Quickshell.screens[0], 0, 99999) }
+        function confirm(kind: string): void { Shell.confirm(kind) }
+        function screenshotBar(): void { Shell.closeAll(); Shell.screenshotBarOpen = true }
+        function close(): void { Shell.closeAll() }
+        function popup(id: string, x: real): void { Shell.openPopup(id, Quickshell.screens[0], x, x + 30) }
+        function appearance(mode: string): void { Settings.s.appearance = mode }
+        function dock(): void { Settings.s.dockAutohide = !Settings.s.dockAutohide }
+    }
+    IpcHandler {
+        target: "switcher"
+        function next(): void { Shell.switcherStep(1) }
+        function prev(): void { Shell.switcherStep(-1) }
+        function commit(): void { Shell.switcherCommit() }
+        function cancel(): void { Shell.switcherOpen = false }
+    }
+    IpcHandler {
+        target: "osd"
+        function volume(): void { Shell.showOsd("volume") }
+        function brightness(): void { Sys.refreshBrightness(); Shell.showOsd("brightness") }
+        function keyboard(): void { Shell.showOsd("keyboard") }
+    }
+    IpcHandler {
+        target: "shot"
+        function show(path: string): void { Shell.showShot(path) }
+    }
+}

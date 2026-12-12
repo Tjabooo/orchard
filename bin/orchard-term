@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Terminal.app: kitty with orchard's look (falls back to whatever terminal exists).
+REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+if command -v kitty >/dev/null; then
+    exec kitty --config "$REPO/kitty/orchard.conf" --class kitty "$@"
+fi
+for t in ghostty alacritty foot konsole gnome-console xterm; do
+    command -v "$t" >/dev/null && exec "$t" "$@"
+done

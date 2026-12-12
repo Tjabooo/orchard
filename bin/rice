@@ -1,0 +1,219 @@
+#!/usr/bin/env bash
+# rice: switch the whole desktop between your own dotfiles and another rice (orchard),
+# live, without touching your dotfiles.
+#
+#   rice                     show the active rice
+#   rice list                rices you can switch to
+#   rice switch <name>       switch now (`default` or your desktop's name = your own dotfiles)
+#   rice switch --previous   switch back to where you came from
+#   rice toggle              same as --previous
+#   rice previous            print the rice --previous would pick
+#   rice hook install|check|remove   the one line in ~/.config/hypr/hyprland.lua
+#   rice session-start <name>        (called by the rice's Hyprland config at login)
+#
+# How it works: your hyprland.lua starts with a guarded line that asks ~/.local/share/rice/
+# hook.lua whether another rice is active; if so that rice's config loads instead and your
+# file stops there. Switching writes the choice, saves your GTK/gsettings look, masks the
+# visual units your desktop would start (runtime masks: gone after a reboot), reloads
+# Hyprland and starts the rice's own session target. Switching back restores all of it.
+# Config: ~/.config/rice/rice.conf
+set -euo pipefail
+
+CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
+DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/rice"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/rice"
+RC="$CONF_DIR/rice/rice.conf"
+HYPR="$CONF_DIR/hypr/hyprland.lua"
+mkdir -p "$STATE_DIR"
+
+default_name=default
+default_target=""
+replace_units=""
+# shellcheck disable=SC1090
+[[ -f "$RC" ]] && source "$RC"
+
+say() { printf 'rice: %s\n' "$*" >&2; }
+active() { local a; a="$(cat "$STATE_DIR/active" 2>/dev/null || true)"; [[ -n "$a" ]] && echo "$a" || echo default; }
+is_default() { [[ "$1" == default || "$1" == "$default_name" ]]; }
+rice_file() { echo "$DATA_DIR/$1.rice"; }
+rice_get() { sed -n "s/^$2=//p" "$(rice_file "$1")" | head -1; }
+label() { if is_default "$1"; then echo "$default_name"; else echo "$1"; fi; }
+
+# ---- look snapshot (GTK files + gsettings) ---------------------------------------------------
+GSETTINGS_KEYS=(
+    "org.gnome.desktop.interface gtk-theme" "org.gnome.desktop.interface icon-theme"
+    "org.gnome.desktop.interface cursor-theme" "org.gnome.desktop.interface cursor-size"
+    "org.gnome.desktop.interface font-name" "org.gnome.desktop.interface document-font-name"
+    "org.gnome.desktop.interface monospace-font-name" "org.gnome.desktop.interface color-scheme"
+    "org.gnome.desktop.wm.preferences button-layout"
+)
+LOOK_FILES=(gtk-3.0/settings.ini gtk-3.0/gtk.css gtk-4.0/settings.ini gtk-4.0/gtk.css gtk-4.0/gtk-dark.css gtk-4.0/assets)
+
+save_look() {
+    local d="$STATE_DIR/saved-default"
+    rm -rf "$d"; mkdir -p "$d/files"
+    : > "$d/gsettings"
+    if command -v gsettings >/dev/null; then
+        for k in "${GSETTINGS_KEYS[@]}"; do
+            # shellcheck disable=SC2086
+            printf '%s\t%s\n' "$k" "$(gsettings get $k 2>/dev/null || echo __unset__)" >> "$d/gsettings"
+        done
+    fi
+    for f in "${LOOK_FILES[@]}"; do
+        if [[ -e "$CONF_DIR/$f" || -L "$CONF_DIR/$f" ]]; then
+            mkdir -p "$d/files/$(dirname "$f")"
+            cp -a "$CONF_DIR/$f" "$d/files/$f"
+        else
+            echo "$f" >> "$d/absent"
+        fi
+    done
+    printf '%s %s\n' "${XCURSOR_THEME:-}" "${XCURSOR_SIZE:-24}" > "$d/cursor"
+}
+
+restore_look() {
+    local d="$STATE_DIR/saved-default"
+    [[ -d "$d" ]] || { say "no saved look to restore"; return; }
+    for f in "${LOOK_FILES[@]}"; do rm -rf "${CONF_DIR:?}/$f"; done
+    (cd "$d/files" && find . -mindepth 1 -maxdepth 2 -print0 | while IFS= read -r -d '' p; do
+        p="${p#./}"
+        [[ "$p" == gtk-3.0 || "$p" == gtk-4.0 ]] && continue
+        mkdir -p "$CONF_DIR/$(dirname "$p")"
+        cp -a "$d/files/$p" "$CONF_DIR/$p"
+    done)
+    if command -v gsettings >/dev/null && [[ -f "$d/gsettings" ]]; then
+        while IFS=$'\t' read -r key val; do
+            [[ "$val" == __unset__ ]] && continue
+            # shellcheck disable=SC2086
+            gsettings set $key "$val" 2>/dev/null || true
+        done < "$d/gsettings"
+    fi
+    local cur size
+    read -r cur size < "$d/cursor" || true
+    [[ -n "${cur:-}" ]] && hyprctl setcursor "$cur" "${size:-24}" >/dev/null 2>&1 || true
+}
+
+apply_rice_look() { # name
+    local hook
+    hook="$(rice_get "$1" look || true)"
+    [[ -n "$hook" && -x "${hook%% *}" ]] && $hook || true
+}
+
+# ---- units ------------------------------------------------------------------------------------
+mask_default() {
+    [[ -n "$replace_units" ]] || return 0
+    # shellcheck disable=SC2086
+    systemctl --user mask --runtime $replace_units >/dev/null 2>&1 || true
+    # shellcheck disable=SC2086
+    systemctl --user stop $replace_units >/dev/null 2>&1 || true
+}
+unmask_default() {
+    [[ -n "$replace_units" ]] || return 0
+    # shellcheck disable=SC2086
+    systemctl --user unmask --runtime $replace_units >/dev/null 2>&1 || true
+}
+
+session_start() { # name: Hyprland just started with this rice active
+    local name="$1" target
+    if is_default "$name"; then return 0; fi
+    mask_default
+    [[ -n "$default_target" ]] && systemctl --user start "$default_target" 2>/dev/null || true
+    target="$(rice_get "$name" target || true)"
+    [[ -n "$target" ]] && systemctl --user restart "$target"
+    apply_rice_look "$name"
+}
+
+switch_to() {
+    local to="$1" from
+    from="$(active)"
+    is_default "$to" && to=default
+    if [[ "$to" == "$from" ]]; then say "already on $(label "$to")"; return 0; fi
+    if [[ "$to" != default && ! -f "$(rice_file "$to")" ]]; then say "unknown rice: $to (see: rice list)"; exit 1; fi
+    check_hook || { say "the hook is missing from $HYPR; run: rice hook install"; exit 1; }
+
+    say "switching $(label "$from") → $(label "$to")"
+    # leave
+    if [[ "$from" == default ]]; then
+        save_look
+    else
+        local t; t="$(rice_get "$from" target || true)"
+        [[ -n "$t" ]] && systemctl --user stop "$t" 2>/dev/null || true
+        local leave; leave="$(rice_get "$from" leave || true)"
+        [[ -n "$leave" ]] && { $leave || true; }
+    fi
+    echo "$from" > "$STATE_DIR/previous"
+
+    # enter
+    if [[ "$to" == default ]]; then
+        rm -f "$STATE_DIR/active"
+        restore_look
+        unmask_default
+        hyprctl reload >/dev/null
+        sleep 0.3
+        # shellcheck disable=SC2086
+        [[ -n "$replace_units" ]] && systemctl --user start $replace_units 2>/dev/null || true
+        [[ -n "$default_target" ]] && systemctl --user start "$default_target" 2>/dev/null || true
+    else
+        echo "$to" > "$STATE_DIR/active"
+        mask_default
+        hyprctl reload >/dev/null
+        sleep 0.3
+        session_start "$to"
+        local enter; enter="$(rice_get "$to" enter || true)"
+        [[ -n "$enter" ]] && { $enter || true; }
+    fi
+    hyprctl configerrors 2>/dev/null | grep -v '^$' | head -5 >&2 || true
+    say "now on $(label "$to")"
+}
+
+previous() {
+    local a p
+    a="$(active)"
+    if [[ "$a" != default ]]; then echo "$default_name"; return; fi
+    p="$(cat "$STATE_DIR/previous" 2>/dev/null || true)"
+    if [[ -n "$p" && "$p" != default && -f "$(rice_file "$p")" ]]; then echo "$p"; return; fi
+    for f in "$DATA_DIR"/*.rice; do [[ -f "$f" ]] && { basename "$f" .rice; return; }; done
+}
+
+# ---- hook in hyprland.lua --------------------------------------------------------------------
+HOOK_LINE='do local h = loadfile((os.getenv("XDG_DATA_HOME") or (os.getenv("HOME") .. "/.local/share")) .. "/rice/hook.lua"); if h and h() then return end end -- rice switcher (orchard)'
+check_hook() { [[ -f "$HYPR" ]] && grep -qF 'rice/hook.lua' "$HYPR"; }
+hook() {
+    case "${1:-check}" in
+        check) check_hook && echo "hook present in $HYPR" || { echo "hook missing in $HYPR"; return 1; } ;;
+        install)
+            [[ -f "$HYPR" ]] || { say "$HYPR not found (rice needs the Lua config, Hyprland 0.55+)"; exit 1; }
+            check_hook && { echo "hook already present"; return 0; }
+            cp -a "$HYPR" "$HYPR.pre-rice"
+            # after the leading comment block / ---@module line, before any real config
+            awk -v hook="$HOOK_LINE" 'done == 0 && !/^(--|$)/ { print hook; print ""; done = 1 } { print } END { if (!done) print hook }' "$HYPR.pre-rice" > "$HYPR"
+            echo "hook installed (backup: $HYPR.pre-rice)" ;;
+        remove)
+            check_hook || return 0
+            grep -vF 'rice/hook.lua' "$HYPR" > "$HYPR.tmp" && mv "$HYPR.tmp" "$HYPR"
+            echo "hook removed" ;;
+        *) echo "rice hook install|check|remove" >&2; exit 1 ;;
+    esac
+}
+
+list() {
+    local a; a="$(active)"
+    printf '%s %s\t(your dotfiles)\n' "$([[ $a == default ]] && echo '*' || echo ' ')" "$default_name"
+    for f in "$DATA_DIR"/*.rice; do
+        [[ -f "$f" ]] || continue
+        local n; n="$(basename "$f" .rice)"
+        printf '%s %s\t%s\n' "$([[ $a == "$n" ]] && echo '*' || echo ' ')" "$n" "$(sed -n 's/^label=//p' "$f")"
+    done
+}
+
+case "${1:-}" in
+    "")            label "$(active)" ;;
+    current|status) label "$(active)" ;;
+    list)          list ;;
+    switch)        [[ "${2:-}" == --previous ]] && switch_to "$(previous)" || switch_to "${2:?rice switch <name>}" ;;
+    toggle)        switch_to "$(previous)" ;;
+    previous)      previous ;;
+    hook)          hook "${2:-check}" ;;
+    session-start) session_start "${2:?}" ;;
+    -h|--help|help) sed -n '2,23p' "$0" ;;
+    *) say "unknown command: $1 (rice --help)"; exit 1 ;;
+esac

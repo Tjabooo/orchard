@@ -1,0 +1,8 @@
+# orchard (macOS desktop) session: started by `rice session-start orchard` from the
+# Hyprland config, stopped when you switch back or log out.
+[Unit]
+Description=orchard macOS desktop session
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target
+Wants=orchard-shell.service orchard-idle.service

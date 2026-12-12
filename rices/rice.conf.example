@@ -1,0 +1,13 @@
+# rice: describes YOUR desktop (the one your hyprland.lua builds), so a rice like orchard can
+# stand in for it and hand it back cleanly.
+
+# what to call it in menus ("Switch to …")
+default_name=mydesktop
+
+# the systemd user target your hyprland.lua starts (its background services keep running
+# under orchard: clipboard history, polkit agent, VPN, …). Empty if you don't use one.
+default_target=
+
+# the units of your desktop that draw things orchard replaces (bar, notifications,
+# wallpaper, idle/lock). They are masked for the current boot only while orchard runs.
+replace_units="waybar.service dunst.service mako.service swaync.service hyprpaper.service hypridle.service"

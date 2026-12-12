@@ -1,0 +1,303 @@
+#!/usr/bin/env bash
+# orchard: helper commands for the shell, keybinds and menus.
+#
+#   orchard ipc <target> <function> [args…]   call into the running shell (qs ipc)
+#   orchard place <addr> <x> <y> <w> <h>        move/resize a window to fractions of its screen
+#                                               (-1 -1 -1 -1 = back to the size before)
+#   orchard power sleep|restart|shutdown|logout|lock
+#   orchard lock                               macOS lock screen (hyprlock)
+#   orchard screenshot screen|region|window [--clipboard]
+#   orchard sound <name>                       UI sound (screenshot, trash, volume, alert, login)
+#   orchard quit-app                           ⌘Q: close every window of the frontmost app
+#   orchard osd volume|brightness              show the HUD
+#   orchard appearance light|dark              apply Light/Dark to GTK, Qt, icons, Hyprland, kitty
+set -euo pipefail
+
+REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/orchard"
+mkdir -p "$STATE"
+
+ipc() { "$REPO/bin/orchard-qs" ipc -p "$REPO/shell" call "$@" >/dev/null 2>&1 || true; }
+
+lua() { hyprctl dispatch "$1" >/dev/null; }
+
+place() {
+    local addr="$1" fx="$2" fy="$3" fw="$4" fh="$5"
+    python3 - "$addr" "$fx" "$fy" "$fw" "$fh" "$STATE/geometry.json" <<'PY'
+import json, subprocess, sys
+addr, fx, fy, fw, fh, store = sys.argv[1], *map(float, sys.argv[2:6]), sys.argv[6]
+j = lambda *a: json.loads(subprocess.run(["hyprctl", *a, "-j"], capture_output=True, text=True).stdout)
+if addr == "active": addr = j("activewindow").get("address", "")
+c = next((c for c in j("clients") if c["address"] == addr), None)
+if not c: sys.exit(0)
+m = next(m for m in j("monitors") if m["id"] == c["monitor"])
+try: saved = json.load(open(store))
+except Exception: saved = {}
+sel = f'window = "address:{addr}"'
+def run(s): subprocess.run(["hyprctl", "dispatch", s], capture_output=True)
+if fx < 0:
+    g = saved.pop(addr, None)
+    if not g: sys.exit(0)
+    x, y, w, h = g
+else:
+    saved.setdefault(addr, [*c["at"], *c["size"]])
+    scale = m["scale"]
+    mw, mh = round(m["width"] / scale), round(m["height"] / scale)
+    if m.get("transform", 0) % 2: mw, mh = mh, mw
+    l, t, r, b = m.get("reserved", [0, 0, 0, 0])
+    gap = 0 if (fw >= 1 and fh >= 1) else 6
+    ax, ay, aw, ah = m["x"] + l, m["y"] + t, mw - l - r, mh - t - b
+    x = round(ax + fx * aw + (gap if fx > 0 else 0))
+    y = round(ay + fy * ah + (gap if fy > 0 else 0))
+    w = round(fw * aw - (gap if fx > 0 else 0) - (gap if fx + fw < 1 else 0))
+    h = round(fh * ah - (gap if fy > 0 else 0) - (gap if fy + fh < 1 else 0))
+json.dump(saved, open(store, "w"))
+if c.get("fullscreen"): run(f'hl.dsp.window.fullscreen({{ mode = "maximized", action = "unset", {sel} }})')
+if not c["floating"]: run(f'hl.dsp.window.float({{ action = "enable", {sel} }})')
+run(f'hl.dsp.window.resize({{ x = {w}, y = {h}, {sel} }})')
+run(f'hl.dsp.window.move({{ x = {x}, y = {y}, {sel} }})')
+PY
+}
+
+lock() {
+    pidof hyprlock >/dev/null && return 0
+    local conf="$STATE/hyprlock.conf" wp avatar name mode
+    mode="$(cat "$STATE/appearance" 2>/dev/null || echo light)"
+    wp="$(python3 -c 'import json,os
+try: print(json.load(open(os.path.expanduser("~/.config/orchard/settings.json"))).get("wallpaper") or "")
+except Exception: print("")')"
+    [[ -n "$wp" && -f "$wp" ]] || wp="${XDG_DATA_HOME:-$HOME/.local/share}/orchard/wallpapers/MacTahoe-$([[ $mode == dark ]] && echo night || echo day).jpeg"
+    avatar="$HOME/.face"
+    [[ -f "$avatar" ]] || avatar="$(make_avatar)"
+    name="$(getent passwd "$USER" | cut -d: -f5 | cut -d, -f1)"; [[ -n "$name" ]] || name="$USER"
+    sed -e "s|@WALLPAPER@|$wp|" -e "s|@AVATAR@|$avatar|" -e "s|@NAME@|$name|" "$REPO/hypr/hyprlock.conf.in" > "$conf"
+    if [[ "${1:-}" == --immediate ]]; then hyprlock -c "$conf" --immediate
+    else hyprlock -c "$conf"; fi
+}
+
+# a grey initials circle (Users & Groups' default) when there is no ~/.face
+make_avatar() {
+    local out="$STATE/avatar.png"
+    [[ -f "$out" ]] && { echo "$out"; return; }
+    python3 -I - "$out" "${USER:0:1}" <<'PY' 2>/dev/null || echo ""
+import sys
+from PIL import Image, ImageDraw, ImageFont
+out, ch = sys.argv[1], sys.argv[2].upper()
+s = 256
+im = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+d = ImageDraw.Draw(im)
+d.ellipse((0, 0, s - 1, s - 1), fill=(155, 160, 170, 255))
+try:
+    import subprocess
+    path = subprocess.run(["fc-match", "-f", "%{file}", "SF Pro Rounded:weight=bold"], capture_output=True, text=True).stdout
+    f = ImageFont.truetype(path, 120)
+except Exception:
+    f = ImageFont.load_default()
+d.text((s / 2, s / 2 + 4), ch, fill=(255, 255, 255, 255), font=f, anchor="mm")
+im.save(out)
+print(out)
+PY
+}
+
+power() {
+    case "$1" in
+        sleep)    systemctl suspend ;;
+        restart)  systemctl reboot ;;
+        shutdown) systemctl poweroff ;;
+        logout)   lua 'hl.dsp.exit()' ;;
+        lock)     lock & disown ;;
+        *) echo "orchard power: sleep|restart|shutdown|logout|lock" >&2; exit 1 ;;
+    esac
+}
+
+sound() {
+    local d=/usr/share/sounds/freedesktop/stereo f
+    case "$1" in
+        screenshot) f="$d/camera-shutter.oga" ;;
+        trash)      f="$d/trash-empty.oga" ;;
+        volume)     f="$d/audio-volume-change.oga" ;;
+        alert)      f="$d/dialog-warning.oga" ;;
+        message)    f="$d/message.oga" ;;
+        login)      f="$d/service-login.oga" ;;
+        *) return 0 ;;
+    esac
+    [[ -f "$f" ]] || return 0
+    if command -v pw-play >/dev/null; then pw-play "$f" >/dev/null 2>&1 &
+    elif command -v paplay >/dev/null; then paplay "$f" >/dev/null 2>&1 & fi
+}
+
+screenshot() {
+    local mode="$1" clip=0 dir file geom
+    [[ "${2:-}" == "--clipboard" ]] && clip=1
+    dir="$(python3 -c 'import json,os,sys;p=os.path.expanduser("~/.config/orchard/settings.json")
+try: print(os.path.expanduser(json.load(open(p)).get("screenshotDir") or ""))
+except Exception: print("")')"
+    [[ -n "$dir" ]] || dir="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
+    mkdir -p "$dir"
+    file="$dir/Screenshot $(date '+%Y-%m-%d at %H.%M.%S').png"
+    case "$mode" in
+        screen) geom="$(hyprctl monitors -j | python3 -c 'import sys,json
+m=next(m for m in json.load(sys.stdin) if m["focused"]); s=m["scale"]
+print(f"{m[\"x\"]},{m[\"y\"]} {round(m[\"width\"]/s)}x{round(m[\"height\"]/s)}")')" ;;
+        region) geom="$(slurp -d -b '#00000030' -c '#ffffffcc' -s '#ffffff10' -w 1 2>/dev/null)" || exit 0 ;;
+        window) geom="$(hyprctl clients -j | python3 -c 'import sys,json
+ws=[m["activeWorkspace"]["id"] for m in json.loads(__import__("subprocess").run(["hyprctl","monitors","-j"],capture_output=True,text=True).stdout)]
+for c in json.load(sys.stdin):
+    if c["workspace"]["id"] in ws and c["mapped"] and not c["hidden"]:
+        print(f"{c[\"at\"][0]},{c[\"at\"][1]} {c[\"size\"][0]}x{c[\"size\"][1]}")' | slurp -r 2>/dev/null)" || exit 0 ;;
+        *) echo "orchard screenshot: screen|region|window [--clipboard]" >&2; exit 1 ;;
+    esac
+    [[ -n "$geom" ]] || exit 0
+    sleep 0.05
+    if ((clip)); then
+        grim -g "$geom" - | wl-copy -t image/png
+        sound screenshot
+    else
+        grim -g "$geom" "$file"
+        sound screenshot
+        ipc shot show "$file"
+    fi
+}
+
+quit_app() {
+    local cls
+    cls="$(hyprctl activewindow -j | python3 -c 'import sys,json
+try: print(json.load(sys.stdin).get("class",""))
+except Exception: pass')"
+    [[ -n "$cls" ]] || exit 0
+    hyprctl clients -j | python3 -c 'import sys,json
+for c in json.load(sys.stdin):
+    if c["class"] == sys.argv[1]: print(c["address"])' "$cls" | while read -r a; do
+        lua "hl.dsp.window.close({ window = \"address:$a\" })"
+    done
+}
+
+# orchard's base look for GTK apps, cursor and fonts (rice runs this when switching in;
+# your own files were saved first and come back when you switch away).
+look_apply() {
+    local c="${XDG_CONFIG_HOME:-$HOME/.config}" t="${XDG_DATA_HOME:-$HOME/.local/share}/themes"
+    mkdir -p "$c/gtk-3.0" "$c/gtk-4.0"
+    for v in 3 4; do
+        cat > "$c/gtk-$v.0/settings.ini" <<INI
+[Settings]
+# orchard (macOS Tahoe) — written by \`orchard look-apply\`, restored by \`rice switch\`
+gtk-theme-name=MacTahoe-Light
+gtk-icon-theme-name=MacTahoe
+gtk-cursor-theme-name=macOS
+gtk-cursor-theme-size=24
+gtk-font-name=SF Pro Text 10
+gtk-decoration-layout=close,minimize,maximize:
+gtk-application-prefer-dark-theme=false
+gtk-enable-animations=true
+gtk-primary-button-warps-slider=true
+gtk-sound-theme-name=freedesktop
+INI
+    done
+    rm -f "$c/gtk-3.0/gtk.css"
+    printf '/* orchard: no overrides, MacTahoe draws everything */\n' > "$c/gtk-3.0/gtk.css"
+    rm -rf "$c/gtk-4.0/gtk.css" "$c/gtk-4.0/gtk-dark.css" "$c/gtk-4.0/assets"
+    ln -sfn "$t/MacTahoe-Light/gtk-4.0/gtk.css" "$c/gtk-4.0/gtk.css"
+    ln -sfn "$t/MacTahoe-Light/gtk-4.0/gtk-dark.css" "$c/gtk-4.0/gtk-dark.css"
+    ln -sfn "$t/MacTahoe-Light/gtk-4.0/assets" "$c/gtk-4.0/assets"
+    if command -v gsettings >/dev/null; then
+        gsettings set org.gnome.desktop.interface cursor-theme macOS
+        gsettings set org.gnome.desktop.interface cursor-size 24
+        gsettings set org.gnome.desktop.interface font-name 'SF Pro Text 10'
+        gsettings set org.gnome.desktop.interface document-font-name 'SF Pro Text 10'
+        gsettings set org.gnome.desktop.interface monospace-font-name 'SF Mono 10'
+        gsettings set org.gnome.desktop.wm.preferences button-layout 'close,minimize,maximize:'
+    fi
+    hyprctl setcursor macOS 24 >/dev/null 2>&1 || true
+    appearance "$(cat "$STATE/appearance" 2>/dev/null || echo light)"
+}
+
+# Light/Dark everywhere outside the shell (the shell calls this when its appearance changes).
+appearance() {
+    local mode="$1" scheme gtk icons border
+    echo "$mode" > "$STATE/appearance"
+    # only touch the system look while orchard is the active rice
+    [[ "$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/rice/active" 2>/dev/null)" == orchard ]] || return 0
+    if [[ "$mode" == dark ]]; then scheme=prefer-dark; gtk=MacTahoe-Dark; icons=MacTahoe-dark; border="rgba(ffffff26)"
+    else scheme=default; gtk=MacTahoe-Light; icons=MacTahoe; border="rgba(00000033)"; fi
+    if command -v gsettings >/dev/null; then
+        gsettings set org.gnome.desktop.interface color-scheme "$scheme"
+        gsettings set org.gnome.desktop.interface gtk-theme "$gtk"
+        gsettings set org.gnome.desktop.interface icon-theme "$icons"
+    fi
+    local g4="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0" t="${XDG_DATA_HOME:-$HOME/.local/share}/themes/$gtk/gtk-4.0"
+    if [[ -d "$t" && -L "$g4/gtk.css" ]]; then
+        ln -sfn "$t/gtk.css" "$g4/gtk.css"; ln -sfn "$t/gtk-dark.css" "$g4/gtk-dark.css"; ln -sfn "$t/assets" "$g4/assets"
+    fi
+    for f in "${XDG_CONFIG_HOME:-$HOME/.config}"/gtk-{3,4}.0/settings.ini; do
+        [[ -f "$f" ]] && grep -q orchard "$f" && sed -i "s/^gtk-theme-name=.*/gtk-theme-name=$gtk/; s/^gtk-icon-theme-name=.*/gtk-icon-theme-name=$icons/; s/^gtk-application-prefer-dark-theme=.*/gtk-application-prefer-dark-theme=$([[ $mode == dark ]] && echo true || echo false)/" "$f"
+    done
+    hyprctl eval "hl.config({ general = { col = { active_border = \"$border\", inactive_border = \"$border\" } } })" >/dev/null 2>&1 || true
+    # kitty windows started by orchard follow too
+    local kt="$REPO/kitty/$mode.conf"
+    if [[ -f "$kt" ]]; then
+        ln -sfn "$kt" "$STATE/kitty-theme.conf"
+        for s in /tmp/orchard-kitty-*; do [[ -S "$s" ]] && kitty @ --to "unix:$s" set-colors -a -c "$kt" >/dev/null 2>&1 || true; done
+    fi
+}
+
+# Spotlight file search: plocate (fast, if its database exists), else fd, else find.
+find_files() {
+    local q="$1"
+    [[ -n "$q" ]] || return 0
+    if command -v plocate >/dev/null && [[ -r /var/lib/plocate/plocate.db ]]; then
+        plocate -i -l 400 -- "$q" 2>/dev/null | grep -F "$HOME/" | grep -v '/\.' | head -40
+    elif command -v fd >/dev/null; then
+        fd -i --max-results 40 --max-depth 6 -- "$q" "$HOME" 2>/dev/null
+    else
+        find "$HOME" -maxdepth 5 -not -path '*/.*' -iname "*$q*" 2>/dev/null | head -40
+    fi
+}
+
+# entering orchard: tiled windows float (a Mac has no tiling); leaving: put them back and
+# return hidden / minimised windows to the screen.
+windows() {
+    python3 - "$1" "$STATE/tiled.json" <<'PY'
+import json, subprocess, sys
+mode, store = sys.argv[1], sys.argv[2]
+j = lambda *a: json.loads(subprocess.run(["hyprctl", *a, "-j"], capture_output=True, text=True).stdout or "[]")
+run = lambda s: subprocess.run(["hyprctl", "dispatch", s], capture_output=True)
+clients = j("clients")
+if mode == "float":
+    tiled = [c["address"] for c in clients if not c["floating"] and not c["workspace"]["name"].startswith("special:")]
+    json.dump(tiled, open(store, "w"))
+    for a in tiled:
+        run(f'hl.dsp.window.float({{ action = "enable", window = "address:{a}" }})')
+else:
+    try: tiled = set(json.load(open(store)))
+    except Exception: tiled = set()
+    ws = j("activeworkspace")
+    wid = ws.get("id", 1) if isinstance(ws, dict) else 1
+    for c in clients:
+        a = c["address"]
+        if c["workspace"]["name"] in ("special:orchard-hidden", "special:orchard-minimized"):
+            run(f'hl.dsp.window.move({{ workspace = "{wid}", window = "address:{a}", follow = false }})')
+        if a in tiled and c["floating"]:
+            run(f'hl.dsp.window.float({{ action = "disable", window = "address:{a}" }})')
+PY
+}
+
+cmd="${1:-}"; shift || true
+case "$cmd" in
+    ipc)        ipc "$@" ;;
+    place)      place "$@" ;;
+    power)      power "$@" ;;
+    lock)       lock "$@" ;;
+    sound)      sound "$@" ;;
+    screenshot) screenshot "$@" ;;
+    quit-app)   quit_app ;;
+    look-apply) look_apply ;;
+    windows)    windows "$1" ;;
+    find)       find_files "$*" ;;
+    clip-list)  cliphist list 2>/dev/null | head -60 ;;
+    clip-copy)  printf '%s' "$1" | cliphist decode | wl-copy ;;
+    shell)      exec "$REPO/bin/orchard-qs" -p "$REPO/shell" -n ;;
+    idle)       exec hypridle -c "$REPO/hypr/hypridle.conf" ;;
+    osd)        ipc osd "$1" ;;
+    appearance) appearance "$@" ;;
+    *) sed -n '2,13p' "$0"; exit 1 ;;
+esac

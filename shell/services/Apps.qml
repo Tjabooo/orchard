@@ -1,0 +1,131 @@
+pragma Singleton
+pragma ComponentBehavior: Bound
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.config
+
+// Desktop entries as macOS apps: names, icons, launching, and the two apps macOS renames
+// (the file manager is "Finder", the terminal is "Terminal").
+Singleton {
+    id: root
+
+    readonly property var all: DesktopEntries.applications.values
+        .filter(e => !e.noDisplay && !e.runInTerminal)
+        .sort((a, b) => a.name.localeCompare(b.name))
+
+    // First match wins; override in settings.json ("finder" / "terminal" desktop ids).
+    readonly property var finderIds: ["org.gnome.Nautilus", "thunar", "org.kde.dolphin", "nemo", "pcmanfm"]
+    readonly property var terminalIds: ["kitty", "com.mitchellh.ghostty", "Alacritty", "org.gnome.Console", "foot", "org.kde.konsole"]
+    readonly property var finder: pick(finderIds)
+    readonly property var terminal: pick(terminalIds)
+    property string defaultBrowser: ""
+    Process {
+        running: true
+        command: ["xdg-settings", "get", "default-web-browser"]
+        stdout: StdioCollector { onStreamFinished: root.defaultBrowser = text.trim().replace(/\.desktop$/, "") }
+    }
+    readonly property var settingsApp: ({ id: "orchard:settings", name: "System Settings", icon: "preferences-system" })
+
+    function pick(ids) {
+        for (const id of ids) {
+            const e = DesktopEntries.byId(id)
+            if (e) return e
+        }
+        return null
+    }
+
+    // Window class -> desktop entry (cached; Hyprland classes rarely match ids exactly).
+    property var _cache: ({})
+    function entryFor(cls) {
+        if (!cls) return null
+        if (_cache[cls] !== undefined) return _cache[cls]
+        let e = DesktopEntries.byId(cls) || DesktopEntries.byId(cls.toLowerCase())
+            || DesktopEntries.heuristicLookup(cls)
+        _cache[cls] = e || null
+        return _cache[cls]
+    }
+    Connections {
+        target: DesktopEntries
+        function onApplicationsChanged() { root._cache = {} }
+    }
+
+    function isFinder(cls) {
+        const e = entryFor(cls)
+        return !!(e && finder && e.id === finder.id) || /^(org\.gnome\.nautilus|thunar|org\.kde\.dolphin|nemo|pcmanfm)$/i.test(cls)
+    }
+    function isTerminal(cls) {
+        const e = entryFor(cls)
+        return !!(e && terminal && e.id === terminal.id) || /^(kitty|alacritty|foot|com\.mitchellh\.ghostty|org\.gnome\.console|org\.kde\.konsole|xterm)$/i.test(cls)
+    }
+    function nameFor(cls) {
+        if (!cls) return "Finder"
+        if (/^(org\.quickshell|quickshell)$/i.test(cls)) return "System Settings"
+        if (isFinder(cls)) return "Finder"
+        if (isTerminal(cls)) return "Terminal"
+        const e = entryFor(cls)
+        if (e) return e.name
+        const tail = cls.split(".").pop()
+        return tail.charAt(0).toUpperCase() + tail.slice(1)
+    }
+    function iconNameFor(cls) {
+        if (isFinder(cls)) return "file-manager"
+        if (isTerminal(cls)) return "utilities-terminal"
+        const e = entryFor(cls)
+        return e && e.icon ? e.icon : (cls || "application-x-executable")
+    }
+    function icon(name) {
+        if (!name) return Quickshell.iconPath("application-x-executable", true)
+        if (name.startsWith("/")) return "file://" + name
+        return Quickshell.iconPath(name, "application-x-executable")
+    }
+    // the name shown for a desktop entry (the chosen file manager / terminal get macOS names)
+    function displayName(e) {
+        if (!e) return ""
+        if (finder && e.id === finder.id) return "Finder"
+        if (terminal && e.id === terminal.id) return "Terminal"
+        return e.name
+    }
+    function iconFor(cls) { return icon(iconNameFor(cls)) }
+    function entryIcon(e) {
+        if (!e) return icon("")
+        if (finder && e.id === finder.id) return icon("file-manager")
+        if (terminal && e.id === terminal.id) return icon("utilities-terminal")
+        return icon(e.icon)
+    }
+
+    // Launch through Hyprland so window rules and the session environment apply.
+    function launch(e) {
+        if (!e) return
+        if (typeof e === "string") e = DesktopEntries.byId(e)
+        if (!e) return
+        const cmd = e.command.map(a => "'" + String(a).replace(/'/g, "'\\''") + "'").join(" ")
+        Wm.exec(e.workingDirectory ? "cd '" + e.workingDirectory + "' && " + cmd : cmd)
+        noteRecent(e.id)
+    }
+    function launchId(id) {
+        if (id === "orchard:settings") { Shell.openSettings(""); return }
+        if (id === "orchard:launchpad") { Shell.toggleLaunchpad(); return }
+        launch(DesktopEntries.byId(id))
+    }
+    function openFinder(path) {
+        Wm.exec("xdg-open " + JSON.stringify(path || Settings.home))
+    }
+    function openTerminal() { if (terminal) launch(terminal) }
+
+    function noteRecent(id) {
+        let r = Settings.s.recentApps.filter(x => x !== id)
+        r.unshift(id)
+        Settings.s.recentApps = r.slice(0, 10)
+    }
+
+    // Open the app of a window class (Dock click on a pinned app that isn't running).
+    function openOrActivate(id) {
+        const e = DesktopEntries.byId(id)
+        const cls = e ? (e.startupClass || e.id) : id
+        if (Wm.activateApp(cls)) return
+        const running = Wm.runningClasses.find(c => entryFor(c) && e && entryFor(c).id === e.id)
+        if (running && Wm.activateApp(running)) return
+        launchId(id)
+    }
+}

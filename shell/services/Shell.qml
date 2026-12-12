@@ -1,0 +1,129 @@
+pragma Singleton
+pragma ComponentBehavior: Bound
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Hyprland
+import qs.config
+
+// What is open right now (menus, Spotlight, Mission Control, dialogs …) and the
+// system actions behind the Apple menu.
+Singleton {
+    id: root
+
+    // ---- bar popups (menus, Control Center, status menus) -----------------------------------
+    property string popup: ""            // "apple" | "app:N" | "cc" | "nc" | "wifi" | "battery" | "bt" | "sound" | "input" | "tray:N" | "media"
+    property var popupScreen: null
+    property real popupX: 0              // left edge of the menu title that opened it
+    property real popupRight: 0          // right edge (status menus hang off it)
+    property var popupData: null
+    property bool menuMode: false
+    property int walkRequest: -99        // keyboard ←/→ in a menu: index of the next title (-1 = Apple)        // a menu-bar menu is open: hovering other titles switches
+    function openPopup(id, screen, x, right, data) {
+        popupScreen = screen; popupX = x; popupRight = right ?? x; popupData = data ?? null
+        popup = id
+        menuMode = id === "apple" || id.startsWith("app:") || id.startsWith("tray:")
+    }
+    function togglePopup(id, screen, x, right, data) {
+        if (popup === id && popupScreen === screen) closePopup()
+        else openPopup(id, screen, x, right, data)
+    }
+    function closePopup() { popup = ""; menuMode = false; popupData = null }
+    // right-click menus (Desktop, Dock): items at a point
+    property real popupY: 0
+    function contextMenu(screen, x, y, items) {
+        popupScreen = screen; popupX = x; popupY = y; popupData = items
+        menuMode = false
+        popup = "ctx"
+    }
+
+    // ---- full-screen overlays ----------------------------------------------------------------
+    property bool spotlightOpen: false
+    property string spotlightQuery: ""
+    property bool launchpadOpen: false
+    property bool missionOpen: false
+    property string exposeApp: ""        // ⌃↓ App Exposé: Mission Control for one app
+    property bool switcherOpen: false
+    property bool forceQuitOpen: false
+    property bool screenshotBarOpen: false
+    property string dialog: ""           // "restart" | "shutdown" | "logout" | "switch"
+    property bool aboutOpen: false
+    property string aboutApp: ""
+    property bool settingsOpen: false
+    property string settingsPane: "appearance"
+
+    function closeAll() {
+        closePopup(); spotlightOpen = false; launchpadOpen = false; missionOpen = false
+        switcherOpen = false; forceQuitOpen = false; screenshotBarOpen = false; dialog = ""
+    }
+    function openSpotlight(q) { closeAll(); spotlightQuery = q || ""; spotlightOpen = true }
+    function toggleSpotlight() { if (spotlightOpen) spotlightOpen = false; else openSpotlight("") }
+    function toggleLaunchpad() { const o = launchpadOpen; closeAll(); launchpadOpen = !o }
+    function toggleMission() { const o = missionOpen; closeAll(); missionOpen = !o; if (o) exposeApp = "" }
+    function openAbout(app) { closePopup(); aboutApp = app || ""; aboutOpen = true }
+    function openSettings(pane) { closePopup(); if (pane) settingsPane = pane; settingsOpen = true }
+    function confirm(kind) { closeAll(); dialog = kind }
+
+    // ---- ⌘Tab app switcher -------------------------------------------------------------------
+    property int switcherIndex: 0
+    property var switcherApps: []
+    function switcherStep(d) {
+        if (!switcherOpen) {
+            const order = Wm.clients.slice().sort((a, b) => a.focusHistoryID - b.focusHistoryID)
+            const apps = []
+            for (const c of order) if (!apps.includes(c["class"])) apps.push(c["class"])
+            if (!apps.length) return
+            switcherApps = apps
+            switcherIndex = apps.length > 1 ? (d > 0 ? 1 : apps.length - 1) : 0
+            closePopup()
+            switcherOpen = true
+        } else {
+            switcherIndex = (switcherIndex + d + switcherApps.length) % switcherApps.length
+        }
+    }
+    function switcherCommit() {
+        if (!switcherOpen) return
+        switcherOpen = false
+        const cls = switcherApps[switcherIndex]
+        if (cls) Wm.activateApp(cls)
+    }
+
+    // ---- volume / brightness HUD -----------------------------------------------------------
+    property string osd: ""
+    property int osdSerial: 0
+    function showOsd(kind) { osd = kind; osdSerial++ }
+
+    // ---- screenshot thumbnail --------------------------------------------------------------
+    property string shot: ""
+    property int shotSerial: 0
+    function showShot(path) { shot = path; shotSerial++ }
+
+    // ---- power / session ----------------------------------------------------------------------
+    readonly property string bin: Quickshell.shellDir + "/../bin/"
+    function power(what) {
+        closeAll()
+        Quickshell.execDetached([bin + "orchard", "power", what])
+    }
+
+    // ---- rice switching (the Apple menu's last item) -----------------------------------------
+    property string otherRice: ""
+    property string otherRiceLabel: "previous desktop"
+    Process {
+        running: true
+        command: [root.bin + "rice", "previous"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const name = text.trim()
+                root.otherRice = name
+                if (name) root.otherRiceLabel = name.charAt(0).toUpperCase() + name.slice(1)
+            }
+        }
+    }
+    function switchRice() { Quickshell.execDetached([bin + "rice", "switch", otherRice]) }
+
+    // ---- sounds ----------------------------------------------------------------------------
+    function sound(name) {
+        if (!Settings.s.uiSounds) return
+        Quickshell.execDetached([bin + "orchard", "sound", name])
+    }
+}
