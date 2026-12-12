@@ -11,7 +11,7 @@ PanelWindow {
     id: win
     required property ShellScreen modelData
     screen: modelData
-    visible: Shell.switcherOpen && Quickshell.screens[0] === modelData
+    visible: Shell.switcherOpen && Shell.mainScreen === modelData
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"

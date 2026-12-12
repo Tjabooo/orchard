@@ -22,7 +22,7 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.namespace: "orchard-full"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: visible && Quickshell.screens[0] === modelData ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: visible && Shell.mainScreen === modelData ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     readonly property int wsId: mon && mon.activeWorkspace ? mon.activeWorkspace.id : 1
     readonly property var wins: Wm.clients.filter(c =>

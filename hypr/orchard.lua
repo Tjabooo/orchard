@@ -208,11 +208,23 @@ local function fit_new(w)
     hl.dispatch(hl.dsp.window.resize({ x = nw, y = nh, window = w }))
     hl.dispatch(hl.dsp.window.move({ x = math.floor(ax + (aw - nw) / 2), y = math.floor(ay + (ah - nh) / 2), window = w }))
 end
+-- orchard-snap (plugins/orchard-snap, built by `orchard build-plugins`): dragged windows stop at
+-- the menu bar, and letting go at the very top of a screen calls this to fill it (Windows'
+-- drag-to-top). Dragging a filled window away un-fills it and keeps the grab point.
+function orchard_snap_top(addr)
+    hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "set", window = "address:" .. addr }))
+end
 -- once at map, once a tick later: the client's first commit can still carry its own size
 hl.on("window.open", function(w)
     fit_new(w)
     hl.timer(function() fit_new(w) end, { timeout = 1, type = "oneshot" })
 end)
+
+do
+    local snap = (os.getenv("XDG_DATA_HOME") or (HOME .. "/.local/share")) .. "/orchard/plugins/orchard-snap.so"
+    local f = io.open(snap)
+    if f then f:close(); pcall(hl.plugin.load, snap) end
+end
 
 ------------------------------------------------------------------
 -- TITLE BARS  (hyprbars, Hyprland's official plugin; `orchard build-plugins` builds it)

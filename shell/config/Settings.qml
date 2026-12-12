@@ -52,6 +52,7 @@ Singleton {
             property bool showBluetooth: false
             property bool showSound: false
             property bool showMic: true
+            property string mainScreen: ""        // connector (e.g. "DP-1") with the Dock and banners; empty = the first screen
             property bool showVpn: true             // only when the mullvad CLI is installed
             // mic button in the menu bar: empty = mute the default input with wpctl; set these to
             // use your own mic tool (status output containing "mute" = muted)

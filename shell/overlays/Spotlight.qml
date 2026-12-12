@@ -16,7 +16,7 @@ PanelWindow {
     id: win
     required property ShellScreen modelData
     screen: modelData
-    readonly property bool primary: (Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name === modelData.name : Quickshell.screens[0] === modelData)
+    readonly property bool primary: (Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name === modelData.name : Shell.mainScreen === modelData)
     visible: Shell.spotlightOpen && primary
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore

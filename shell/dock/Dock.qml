@@ -13,7 +13,7 @@ PanelWindow {
     id: dock
     required property ShellScreen modelData
     screen: modelData
-    readonly property bool primary: Quickshell.screens[0] === modelData
+    readonly property bool primary: Shell.mainScreen === modelData
 
     readonly property int size: Settings.s.dockSize
     readonly property int pad: Math.round(size * 0.12)

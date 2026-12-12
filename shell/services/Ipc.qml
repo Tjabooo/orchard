@@ -13,12 +13,12 @@ Item {
         function forceQuit(): void { Shell.closeAll(); Shell.forceQuitOpen = true }
         function settings(pane: string): void { Shell.openSettings(pane) }
         function about(): void { Shell.openAbout("") }
-        function controlCenter(): void { Shell.togglePopup("cc", Quickshell.screens[0], 0, 99999) }
-        function notifications(): void { Shell.togglePopup("nc", Quickshell.screens[0], 0, 99999) }
+        function controlCenter(): void { Shell.togglePopup("cc", Shell.mainScreen, 0, 99999) }
+        function notifications(): void { Shell.togglePopup("nc", Shell.mainScreen, 0, 99999) }
         function confirm(kind: string): void { Shell.confirm(kind) }
         function screenshotBar(): void { Shell.closeAll(); Shell.screenshotBarOpen = true }
         function close(): void { Shell.closeAll() }
-        function popup(id: string, x: real): void { Shell.openPopup(id, Quickshell.screens[0], x, x + 30) }
+        function popup(id: string, x: real): void { Shell.openPopup(id, Shell.mainScreen, x, x + 30) }
         function appearance(mode: string): void { Settings.s.appearance = mode }
         function dock(): void { Settings.s.dockAutohide = !Settings.s.dockAutohide }
     }

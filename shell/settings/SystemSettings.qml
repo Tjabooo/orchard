@@ -275,7 +275,7 @@ FloatingWindow {
                         label: modelData.name
                         sub: modelData.security !== 0 ? "Secured" : "Open"
                         WifiGlyph { signal: parent.parent.modelData.signalStrength * 100; size: 16; color: Theme.text }
-                        SButton { text: "Connect"; onClicked: { Shell.settingsOpen = false; Shell.openPopup("wifi", Quickshell.screens[0], 99999, 99999) } }
+                        SButton { text: "Connect"; onClicked: { Shell.settingsOpen = false; Shell.openPopup("wifi", Shell.mainScreen, 99999, 99999) } }
                     }
                 }
             }

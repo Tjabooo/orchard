@@ -12,6 +12,14 @@ Singleton {
     id: root
 
     // ---- bar popups (menus, Control Center, status menus) -----------------------------------
+    // the "main display" (Dock, banners, Alt+Tab, Spotlight …): Settings.mainScreen, else the first
+    // screen. Output order can change when the compositor restarts, so set it on multi-screen setups.
+    readonly property var mainScreen: {
+        const want = Settings.s.mainScreen
+        const list = Quickshell.screens
+        for (let i = 0; i < list.length; i++) if (want && list[i].name === want) return list[i]
+        return list.length ? list[0] : null
+    }
     property string popup: ""            // "apple" | "app:N" | "cc" | "nc" | "wifi" | "battery" | "bt" | "sound" | "input" | "tray:N" | "media"
     property var popupScreen: null
     property real popupX: 0              // left edge of the menu title that opened it

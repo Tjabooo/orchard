@@ -13,7 +13,7 @@ PanelWindow {
     id: win
     required property ShellScreen modelData
     screen: modelData
-    visible: Shell.launchpadOpen && Quickshell.screens[0] === modelData
+    visible: Shell.launchpadOpen && Shell.mainScreen === modelData
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"

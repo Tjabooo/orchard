@@ -110,7 +110,7 @@ for c in j("clients"):
 PY
 }
 
-build_plugins() { # hyprbars from hyprwm/hyprland-plugins, at the commit pinned for this Hyprland
+build_plugins() { # hyprbars (hyprwm/hyprland-plugins, pinned for this Hyprland) + orchard-snap
     local src="${XDG_CACHE_HOME:-$HOME/.cache}/orchard/hyprland-plugins"
     local out="${XDG_DATA_HOME:-$HOME/.local/share}/orchard/plugins"
     local commit pin
@@ -123,8 +123,17 @@ build_plugins() { # hyprbars from hyprwm/hyprland-plugins, at the commit pinned 
     [[ -n "$pin" ]] || { echo "orchard: no hyprland-plugins commit pinned for Hyprland $commit yet; using the newest" >&2; pin="origin/HEAD"; }
     git -C "$src" checkout -q --detach "$pin"
     nice -n 10 make -C "$src/hyprbars" -j4 >/dev/null
-    mkdir -p "$out" && cp "$src/hyprbars/hyprbars.so" "$out/hyprbars.so"
-    echo "built hyprbars ($pin) → $out/hyprbars.so; takes effect on the next Hyprland reload"
+    # never write into a loaded plugin (Hyprland has it mmapped: overwriting it in place crashes
+    # Hyprland). install copies to a new file and renames it over, so the loaded one stays intact.
+    mkdir -p "$out" && install -m755 "$src/hyprbars/hyprbars.so" "$out/.hyprbars.so.new" && mv -f "$out/.hyprbars.so.new" "$out/hyprbars.so"
+    echo "built hyprbars ($pin) → $out/hyprbars.so"
+    # orchard's own: menu-bar edge + drag-to-top (plugins/orchard-snap), built out of the repo
+    local snap="${XDG_CACHE_HOME:-$HOME/.cache}/orchard/orchard-snap"
+    mkdir -p "$snap" && cp "$REPO/plugins/orchard-snap/"{main.cpp,Makefile} "$snap/"
+    nice -n 10 make -C "$snap" -j4 >/dev/null && install -m755 "$snap/orchard-snap.so" "$out/.orchard-snap.so.new" \
+        && mv -f "$out/.orchard-snap.so.new" "$out/orchard-snap.so" \
+        && echo "built orchard-snap → $out/orchard-snap.so"
+    echo "takes effect on the next Hyprland reload"
 }
 
 lock() {

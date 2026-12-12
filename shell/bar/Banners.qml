@@ -12,7 +12,7 @@ PanelWindow {
     id: win
     required property ShellScreen modelData
     screen: modelData
-    readonly property bool primary: Quickshell.screens[0] === modelData
+    readonly property bool primary: Shell.mainScreen === modelData
     visible: primary && Notifs.banners.length > 0 && !Shell.missionOpen && !(Shell.popup === "nc")
     anchors { top: true; right: true }
     margins.top: 0

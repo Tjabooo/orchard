@@ -68,7 +68,7 @@ PanelWindow {
         visible: false
         property string src: ""
         function go() {
-            if (Quickshell.screens[0] !== desk.modelData) return
+            if (Shell.mainScreen !== desk.modelData) return
             src = desk.wallpaper
             loadImage(src)
             requestPaint()

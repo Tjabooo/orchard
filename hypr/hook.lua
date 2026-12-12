@@ -11,7 +11,7 @@ local data  = (os.getenv("XDG_DATA_HOME") or (HOME .. "/.local/share")) .. "/ric
 local function unload_orchard_plugins()
     local dir = (os.getenv("XDG_DATA_HOME") or (HOME .. "/.local/share")) .. "/orchard/plugins/"
     for _, p in ipairs(hl.get_loaded_plugins and hl.get_loaded_plugins() or {}) do
-        if p.name == "hyprbars" then hl.exec_cmd("hyprctl plugin unload " .. dir .. "hyprbars.so") end
+        if p.name == "hyprbars" or p.name == "orchard-snap" then hl.exec_cmd("hyprctl plugin unload " .. dir .. p.name .. ".so") end
     end
 end
 

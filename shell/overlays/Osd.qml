@@ -12,7 +12,7 @@ PanelWindow {
     required property ShellScreen modelData
     screen: modelData
     property bool shown: false
-    visible: shown && Quickshell.screens[0] === modelData
+    visible: shown && Shell.mainScreen === modelData
     anchors { top: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     implicitWidth: 320

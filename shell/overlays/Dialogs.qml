@@ -13,7 +13,7 @@ PanelWindow {
     id: win
     required property ShellScreen modelData
     screen: modelData
-    visible: (Shell.dialog !== "" || Shell.forceQuitOpen) && Quickshell.screens[0] === modelData
+    visible: (Shell.dialog !== "" || Shell.forceQuitOpen) && Shell.mainScreen === modelData
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     color: Shell.dialog !== "" ? Qt.rgba(0, 0, 0, 0.18) : "transparent"

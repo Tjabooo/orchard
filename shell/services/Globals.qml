@@ -24,8 +24,8 @@ Item {
     G { name: "hideApp";        onPressed: Wm.hideApp("") }
     G { name: "hideOthers";     onPressed: Wm.hideOthers("") }
     G { name: "minimize";       onPressed: Wm.minimize(null) }
-    G { name: "controlCenter";  onPressed: Shell.togglePopup("cc", Quickshell.screens[0], 0, 99999) }
-    G { name: "notifications";  onPressed: Shell.togglePopup("nc", Quickshell.screens[0], 0, 99999) }
+    G { name: "controlCenter";  onPressed: Shell.togglePopup("cc", Shell.mainScreen, 0, 99999) }
+    G { name: "notifications";  onPressed: Shell.togglePopup("nc", Shell.mainScreen, 0, 99999) }
 
     // Light/Dark reaches GTK, icons, Hyprland borders and Terminal windows too
     Connections {
