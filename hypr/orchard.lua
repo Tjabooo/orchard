@@ -292,12 +292,11 @@ do
         end
         return false
     end
-    -- Hyprland only skips a plugin already loaded from the SAME path: a live update loads it from
-    -- a fresh path, so loading the installed copy again on reload would hook everything twice
-    if not loaded() then
-        local f = io.open(snap)
-        if f then f:close(); pcall(hl.plugin.load, snap) end
-    end
+    -- Plugin loads are declarative: EVERY config load must ask for the plugin again. Asking only
+    -- when it was not loaded made Hyprland unload it, reload, load it, reload... until the stack
+    -- overflowed (crashed magi 12-12 on every switch into orchard and on safe mode's Load config).
+    local f = io.open(snap)
+    if f then f:close(); pcall(hl.plugin.load, snap) end
     -- it does the edge resizing (one axis per side, title bar included): Hyprland's own
     -- border resize would grab the nearest corner first
     if loaded() then hl.config({ general = { resize_on_border = false, hover_icon_on_border = false } }) end
