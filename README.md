@@ -8,7 +8,7 @@ A macOS Tahoe desktop for Hyprland, down to the menus, that you can switch on an
 
 orchard is a full desktop layer: a Quickshell shell (menu bar, Dock, Spotlight, Control Centre,
 Notification Centre, Mission Control, Apps, System Settings), a Hyprland config that behaves like
-macOS (⌘ shortcuts, window placement, Spaces, gestures), and the Tahoe look for GTK apps, icons,
+macOS (window placement, Spaces, gestures), and the Tahoe look for GTK apps, icons,
 cursor, fonts and the lock screen. Your own Hyprland config stays where it is. A small switcher,
 `rice`, swaps between the two in a second and puts everything back exactly as it was.
 
@@ -33,8 +33,8 @@ screenshot, …), clipboard history, emoji and web search, with the mode buttons
 **Control Centre** (Wi-Fi, Bluetooth, Low Power, Now Playing, Focus, display brightness,
 sound output) and **Notification Centre** with grouped notifications, banners and a calendar.
 
-**Mission Control** (⌃↑, F3, four-finger swipe up) with live window previews and the Spaces bar:
-click to switch, + to add, drag a window onto a Space to move it. **App Exposé** (⌃↓).
+**Mission Control** (⌘↑, F3, four-finger swipe up) with live window previews and the Spaces bar:
+click to switch, + to add, drag a window onto a Space to move it. **App Exposé** (⌘↓).
 
 **Apps** (F4, ⇧⌘A, pinch): the Tahoe app grid with search, category pills and pages.
 
@@ -47,7 +47,7 @@ General, Appearance (Light / Dark / Auto, theme colour), Control Centre, Desktop
 Wallpaper, Notifications, Sound, Focus, Lock Screen, Keyboard and Trackpad. Changes apply live.
 **About This Mac** shows your hardware the way a Mac does.
 
-**Windows behave like a Mac's:** new windows float and open centred, ⌘-drag moves them, ⌃⌥ arrows
+**Windows behave like a Mac's:** new windows float and open centred, ⌘-drag moves them, ⌥⌘ arrows
 tile them, ⌘H hides an app, ⌘M minimises to the Dock, ⌘Q quits the whole app. Traffic lights come
 from GTK's client-side decorations.
 
@@ -100,24 +100,24 @@ Switching keeps your windows open. Tiled windows float on the way in and tile ag
 
 ### Keys
 
-⌘ is the Super key, ⌥ Alt, ⌃ Ctrl.
+⌘ is the Super key, ⌥ Alt, ⌃ Ctrl. ⌘ only drives the desktop: Ctrl and Alt are never remapped,
+so apps keep their normal Linux shortcuts (Ctrl+C copies, Ctrl+Shift+C in terminals, Alt+← goes back).
 
 | Keys | Does |
 | --- | --- |
-| ⌘C ⌘V ⌘X ⌘Z ⌘A ⌘S ⌘F ⌘T ⌘W ⌘N … | sent to the app as Ctrl shortcuts (Ctrl+Shift in terminals) |
-| ⌘← ⌘→ ⌥← ⌥→ | start / end of line, word left / right |
-| ⌘Space | Spotlight |
+| ⌘Space | Spotlight (⌃1…4 switch its modes) |
 | ⌃⌘Space | Emoji & Symbols |
+| ⌘T | new terminal window |
 | ⌘Tab / ⌘⇧Tab · ⌘` | App Switcher · next window |
-| ⌘Q · ⌘H · ⌥⌘H · ⌘M | quit app · hide · hide others · minimise |
-| ⌃⌘F | full screen |
-| ⌃⌥← ⌃⌥→ ⌃⌥↑ ⌃⌥↓ · ⌃⌥F · ⌃⌥C · ⌃⌥R | tile left / right / top / bottom · fill · centre · restore |
-| ⌃↑ or F3 · ⌃↓ | Mission Control · App Exposé |
+| ⌘Q · ⌘W · ⌘H · ⌥⌘H · ⌘M | quit app · close window · hide · hide others · minimise |
+| ⌘F or ⌃⌘F | full screen |
+| ⌥⌘← ⌥⌘→ ⌥⌘↑ ⌥⌘↓ · ⌥⌘F · ⌥⌘C · ⌥⌘R | tile left / right / top / bottom · fill · centre · restore |
+| ⌘↑ or F3 · ⌘↓ | Mission Control · App Exposé |
 | F4 or ⇧⌘A | Apps |
-| ⌃← ⌃→ · ⌃1…9 | previous / next Space, Space n |
+| ⌘← ⌘→ · ⌘1…9 · ⌥⌘1…9 | previous / next Space · Space n · move the window to Space n |
 | ⇧⌘3 · ⇧⌘4 · ⇧⌘5 | screenshot screen · area · toolbar (add ⌃ to copy instead) |
 | ⌥⌘⎋ | Force Quit |
-| ⌃⌘Q · ⇧⌘Q | lock · log out |
+| ⌘L or ⌃⌘Q · ⇧⌘Q | lock · log out |
 | ⌃⌥⌘R | back to your own desktop |
 
 Trackpad: three fingers sideways switch Spaces, four up opens Mission Control, four down App

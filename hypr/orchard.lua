@@ -5,7 +5,8 @@
 -- active rice. Machine-specific bits (monitors, input devices, extra binds) live in
 -- ~/.config/orchard/host.lua, so this file stays the same on every machine.
 --
--- Keys follow the Mac:  SUPER = ⌘ Command,  ALT = ⌥ Option,  CTRL = ⌃ Control.
+-- Keys: SUPER (⌘) drives the desktop; Ctrl and Alt are never remapped, so apps keep their
+-- normal Linux shortcuts. Glyphs: ⌘ Super, ⌥ Alt, ⌃ Ctrl.
 
 local HOME   = os.getenv("HOME")
 local SELF   = debug.getinfo(1, "S").source:sub(2)
@@ -212,87 +213,26 @@ hl.layer_rule({ match = { namespace = "^selection$" },       no_anim = true })
 local function global(name) return hl.dsp.global("orchard:" .. name) end
 local function sh(cmd) return hl.dsp.exec_cmd(cmd) end
 
--- ⌘-shortcuts become the Ctrl shortcuts Linux apps expect. Terminals get Ctrl+Shift for
--- copy/paste so ⌘C copies instead of sending SIGINT (⌃C still interrupts, like Terminal.app).
-local TERMINALS = { kitty = true, Alacritty = true, alacritty = true, foot = true, ["com.mitchellh.ghostty"] = true,
-                    ["org.gnome.Console"] = true, ["org.kde.konsole"] = true, ["org.wezfurlong.wezterm"] = true, xterm = true }
-local function is_terminal()
-    local w = hl.get_active_window()
-    return w ~= nil and TERMINALS[w.class] == true
-end
-local function send(mods, key)
-    hl.dispatch(hl.dsp.send_shortcut({ mods = mods, key = key }))
-end
-local function cmd(key, term_mods, term_key)
-    return function()
-        if is_terminal() then
-            if term_mods then send(term_mods, term_key or key) end
-        else
-            send("CTRL", key)
-        end
-    end
-end
-
-for _, k in ipairs({ "A", "Z", "X", "S", "O", "P", "N", "T", "R", "L", "B", "I", "U", "D", "K", "E", "G", "Y" }) do
-    hl.bind("SUPER + " .. k, cmd(k, nil))
-end
-hl.bind("SUPER + C",            cmd("C", "CTRL SHIFT", "C"))            -- ⌘C copy
-hl.bind("SUPER + V",            cmd("V", "CTRL SHIFT", "V"))            -- ⌘V paste
-hl.bind("SUPER + F",            cmd("F", "CTRL SHIFT", "F"))            -- ⌘F find
-hl.bind("SUPER + T",            cmd("T", "CTRL SHIFT", "T"))            -- ⌘T new tab
-hl.bind("SUPER + N",            function()                               -- ⌘N new window
-    if is_terminal() then hl.dispatch(hl.dsp.exec_cmd(BIN .. "orchard-term")) else send("CTRL", "N") end
-end)
-hl.bind("SUPER + SHIFT + Z",    function() send("CTRL SHIFT", "Z") end) -- ⌘⇧Z redo
-hl.bind("SUPER + SHIFT + T",    function() send("CTRL SHIFT", "T") end) -- reopen closed tab
-hl.bind("SUPER + SHIFT + N",    function() send("CTRL SHIFT", "N") end) -- new folder / private window
-hl.bind("SUPER + SHIFT + P",    function() send("CTRL SHIFT", "P") end) -- command palette
-hl.bind("SUPER + SHIFT + F",    function() send("CTRL SHIFT", "F") end)
-hl.bind("SUPER + SHIFT + G",    function() send("CTRL SHIFT", "G") end)
-hl.bind("SUPER + SHIFT + I",    function() send("CTRL SHIFT", "I") end) -- dev tools
-hl.bind("SUPER + ALT + I",      function() send("CTRL SHIFT", "I") end)
-hl.bind("SUPER + SHIFT + V",    function() send("CTRL SHIFT", "V") end)
-hl.bind("SUPER + SHIFT + S",    function() send("CTRL SHIFT", "S") end) -- save as
-hl.bind("SUPER + W",            cmd("W", "CTRL SHIFT", "W"))            -- ⌘W close tab/window
-hl.bind("SUPER + SHIFT + W",    hl.dsp.window.close())                   -- ⇧⌘W close window
-hl.bind("SUPER + comma",        function() send("CTRL", ",") end)        -- ⌘, settings
-hl.bind("SUPER + equal",        cmd("=", "CTRL SHIFT", "="))             -- ⌘+ zoom in
-hl.bind("SUPER + minus",        cmd("-", "CTRL SHIFT", "-"))             -- ⌘- zoom out
-hl.bind("SUPER + 0",            cmd("0", "CTRL SHIFT", "BackSpace"))     -- ⌘0 actual size
-hl.bind("SUPER + bracketleft",  function() send("ALT", "left") end)      -- ⌘[ back
-hl.bind("SUPER + bracketright", function() send("ALT", "right") end)     -- ⌘] forward
-hl.bind("SUPER + Return",       function() send("CTRL", "Return") end)
--- text navigation: ⌘←/→ line start/end, ⌘↑/↓ document start/end, ⌥←/→ by word, ⌘⌫ delete line
-hl.bind("SUPER + left",         function() send("", "Home") end, { repeating = true })
-hl.bind("SUPER + right",        function() send("", "End") end, { repeating = true })
-hl.bind("SUPER + up",           function() send("CTRL", "Home") end)
-hl.bind("SUPER + down",         function() send("CTRL", "End") end)
-hl.bind("SUPER + SHIFT + left", function() send("SHIFT", "Home") end, { repeating = true })
-hl.bind("SUPER + SHIFT + right",function() send("SHIFT", "End") end, { repeating = true })
-hl.bind("SUPER + SHIFT + up",   function() send("CTRL SHIFT", "Home") end)
-hl.bind("SUPER + SHIFT + down", function() send("CTRL SHIFT", "End") end)
-hl.bind("ALT + left",           function() send("CTRL", "left") end, { repeating = true })
-hl.bind("ALT + right",          function() send("CTRL", "right") end, { repeating = true })
-hl.bind("ALT + SHIFT + left",   function() send("CTRL SHIFT", "left") end, { repeating = true })
-hl.bind("ALT + SHIFT + right",  function() send("CTRL SHIFT", "right") end, { repeating = true })
-hl.bind("ALT + BackSpace",      function() send("CTRL", "BackSpace") end, { repeating = true })
-hl.bind("SUPER + BackSpace",    function()
-    if is_terminal() then send("CTRL", "U") else send("SHIFT", "Home"); send("", "Delete") end
-end)
+-- Apps keep their own Ctrl / Alt shortcuts: orchard never remaps them (Ctrl+C copies, Alt+←
+-- goes back, Ctrl+1 picks a browser tab). SUPER (shown as ⌘) only drives the desktop.
 
 -- apps & windows
+hl.bind("SUPER + T",            sh(BIN .. "orchard-term"))               -- ⌘T new terminal window
 hl.bind("SUPER + Q",            sh(orch .. "quit-app"))                  -- ⌘Q quit app
+hl.bind("SUPER + W",            hl.dsp.window.close())                   -- ⌘W close window
+hl.bind("SUPER + SHIFT + W",    hl.dsp.window.close())                   -- ⇧⌘W close window
 hl.bind("SUPER + H",            global("hideApp"))                       -- ⌘H hide
 hl.bind("SUPER + ALT + H",      global("hideOthers"))                    -- ⌥⌘H hide others
 hl.bind("SUPER + M",            global("minimize"))                      -- ⌘M minimise
+hl.bind("SUPER + F",            hl.dsp.window.fullscreen())              -- ⌘F full screen
 hl.bind("SUPER + CTRL + F",     hl.dsp.window.fullscreen())              -- ⌃⌘F full screen
-hl.bind("SUPER + ALT + F",      hl.dsp.window.fullscreen({ mode = "maximized" }))  -- zoom
 hl.bind("SUPER + grave",        hl.dsp.window.cycle_next())              -- ⌘` next window
 hl.bind("SUPER + tab",          global("switcherNext"))                  -- ⌘⇥ app switcher
 hl.bind("SUPER + SHIFT + tab",  global("switcherPrev"))
 hl.bind("SUPER + Super_L",      global("switcherCommit"), { release = true })
 hl.bind("SUPER + escape",       global("switcherCancel"))
 hl.bind("SUPER + ALT + escape", global("forceQuit"))                     -- ⌥⌘⎋ Force Quit
+hl.bind("SUPER + L",            sh(orch .. "lock"))                      -- ⌘L lock
 hl.bind("SUPER + CTRL + Q",     sh(orch .. "lock"))                      -- ⌃⌘Q lock
 hl.bind("SUPER + SHIFT + Q",    global("logout"))                        -- ⇧⌘Q log out…
 hl.bind("SUPER + ALT + D",      global("toggleDock"))                    -- ⌥⌘D dock hiding
@@ -304,28 +244,28 @@ hl.bind("SUPER + mouse:272",    hl.dsp.window.drag(),   { mouse = true })  -- �
 hl.bind("SUPER + mouse:273",    hl.dsp.window.resize(), { mouse = true })
 hl.bind("ALT + SUPER + mouse:272", hl.dsp.window.resize(), { mouse = true })
 
--- window tiling (Sequoia/Tahoe: ⌃🌐 arrows; 🌐 isn't a Linux modifier, so ⌃⌥)
+-- window tiling (Tahoe's ⌃🌐 arrows, on ⌥⌘ so Ctrl+Alt stays the app's)
 local function place(x, y, w, h) return sh(orch .. "place active " .. x .. " " .. y .. " " .. w .. " " .. h) end
-hl.bind("CTRL + ALT + left",    place(0, 0, 0.5, 1))
-hl.bind("CTRL + ALT + right",   place(0.5, 0, 0.5, 1))
-hl.bind("CTRL + ALT + up",      place(0, 0, 1, 0.5))
-hl.bind("CTRL + ALT + down",    place(0, 0.5, 1, 0.5))
-hl.bind("CTRL + ALT + F",       place(0, 0, 1, 1))
-hl.bind("CTRL + ALT + C",       place(0.15, 0.1, 0.7, 0.8))
-hl.bind("CTRL + ALT + R",       place(-1, -1, -1, -1))
+hl.bind("SUPER + ALT + left",   place(0, 0, 0.5, 1))
+hl.bind("SUPER + ALT + right",  place(0.5, 0, 0.5, 1))
+hl.bind("SUPER + ALT + up",     place(0, 0, 1, 0.5))
+hl.bind("SUPER + ALT + down",   place(0, 0.5, 1, 0.5))
+hl.bind("SUPER + ALT + F",      place(0, 0, 1, 1))
+hl.bind("SUPER + ALT + C",      place(0.15, 0.1, 0.7, 0.8))
+hl.bind("SUPER + ALT + R",      place(-1, -1, -1, -1))
 
 -- Spaces & Mission Control
-hl.bind("CTRL + up",            global("mission"))                       -- ⌃↑ Mission Control
+hl.bind("SUPER + up",           global("mission"))                       -- ⌘↑ Mission Control
 hl.bind("F3",                   global("mission"))
 hl.bind("XF86LaunchA",          global("mission"))
 hl.bind("F4",                   global("launchpad"))
 hl.bind("XF86LaunchB",          global("launchpad"))
-hl.bind("CTRL + down",          global("appExpose"))
-hl.bind("CTRL + left",          hl.dsp.focus({ workspace = "m-1" }))     -- ⌃← previous Space
-hl.bind("CTRL + right",         hl.dsp.focus({ workspace = "m+1" }))     -- ⌃→ next Space
+hl.bind("SUPER + down",         global("appExpose"))                     -- ⌘↓ App Exposé
+hl.bind("SUPER + left",         hl.dsp.focus({ workspace = "m-1" }))     -- ⌘← previous Space
+hl.bind("SUPER + right",        hl.dsp.focus({ workspace = "m+1" }))     -- ⌘→ next Space
 for i = 1, 9 do
-    hl.bind("CTRL + " .. i,     hl.dsp.focus({ workspace = i }))         -- ⌃1…9 Space N
-    hl.bind("CTRL + SHIFT + " .. i, hl.dsp.window.move({ workspace = i }))
+    hl.bind("SUPER + " .. i,       hl.dsp.focus({ workspace = i }))      -- ⌘1…9 Space N
+    hl.bind("SUPER + ALT + " .. i, hl.dsp.window.move({ workspace = i })) -- ⌥⌘1…9 move window there
 end
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 hl.gesture({ fingers = 4, direction = "horizontal", action = "workspace" })

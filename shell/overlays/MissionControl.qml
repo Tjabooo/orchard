@@ -8,9 +8,9 @@ import qs.config
 import qs.services
 import qs.widgets
 
-// Mission Control (⌃↑ / F3 / four fingers up): every window of the current Space spread out
+// Mission Control (⌘↑ / F3 / four fingers up): every window of the current Space spread out
 // as live previews, the Spaces bar on top (click to switch, + to add, drop a window on a
-// Space to move it). App Exposé (⌃↓) shows one app's windows.
+// Space to move it). App Exposé (⌘↓) shows one app's windows.
 PanelWindow {
     id: win
     required property ShellScreen modelData

@@ -42,7 +42,7 @@ Singleton {
     property string spotlightQuery: ""
     property bool launchpadOpen: false
     property bool missionOpen: false
-    property string exposeApp: ""        // ⌃↓ App Exposé: Mission Control for one app
+    property string exposeApp: ""        // ⌘↓ App Exposé: Mission Control for one app
     property bool switcherOpen: false
     property bool forceQuitOpen: false
     property bool screenshotBarOpen: false

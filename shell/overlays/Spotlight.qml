@@ -11,7 +11,7 @@ import qs.widgets
 import "../widgets/Emoji.js" as Emoji
 
 // Spotlight (⌘Space): the Tahoe glass search pill, results below it.
-// Modes like Tahoe: Apps ⌘1 · Files ⌘2 · Actions ⌘3 · Clipboard ⌘4, plus emoji (⌃⌘Space).
+// Modes like Tahoe: Apps ⌃1 · Files ⌃2 · Actions ⌃3 · Clipboard ⌃4, plus emoji (⌃⌘Space).
 PanelWindow {
     id: win
     required property ShellScreen modelData
@@ -256,8 +256,8 @@ PanelWindow {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 4
                 Repeater {
-                    model: [{ m: "apps", g: "square.grid", t: "Apps ⌘1" }, { m: "files", g: "doc", t: "Files ⌘2" },
-                            { m: "actions", g: "power", t: "Actions ⌘3" }, { m: "clipboard", g: "doc.on.clipboard", t: "Clipboard ⌘4" }]
+                    model: [{ m: "apps", g: "square.grid", t: "Apps ⌃1" }, { m: "files", g: "doc", t: "Files ⌃2" },
+                            { m: "actions", g: "power", t: "Actions ⌃3" }, { m: "clipboard", g: "doc.on.clipboard", t: "Clipboard ⌃4" }]
                     Rectangle {
                         id: mb
                         required property var modelData

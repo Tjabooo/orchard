@@ -510,9 +510,9 @@ FloatingWindow {
             }
             SGroup {
                 title: "Mission Control"
-                SRow { label: "Mission Control"; sub: "⌃↑ or F3, or swipe up with four fingers"
+                SRow { label: "Mission Control"; sub: "⌘↑ or F3, or swipe up with four fingers"
                     SButton { text: "Open"; onClicked: { Shell.settingsOpen = false; Shell.toggleMission() } } }
-                SRow { label: "Switch Spaces"; sub: "⌃← and ⌃→, or swipe with three fingers"; last: true }
+                SRow { label: "Switch Spaces"; sub: "⌘← and ⌘→, or swipe with three fingers"; last: true }
             }
         }
     }
@@ -663,7 +663,7 @@ FloatingWindow {
         Column {
             spacing: 18
             SGroup {
-                footer: "Idle timing is in hypridle.conf of the orchard repo; the shortcuts are ⌃⌘Q (lock) and ⇧⌘Q (log out)."
+                footer: "Idle timing is in hypridle.conf of the orchard repo; the shortcuts are ⌘L (lock) and ⇧⌘Q (log out)."
                 SRow { label: "Lock Screen now"; last: true; SButton { text: "Lock"; onClicked: Shell.power("lock") } }
             }
             SGroup {
@@ -686,12 +686,12 @@ FloatingWindow {
             }
             SGroup {
                 title: "Keyboard Shortcuts"
-                footer: "⌘ is the Super key, ⌥ Alt and ⌃ Ctrl. ⌘-shortcuts are sent to apps as the Ctrl shortcuts Linux apps use (Ctrl+Shift in terminals)."
+                footer: "⌘ is the Super key, ⌥ Alt and ⌃ Ctrl. ⌘ only drives the desktop; apps keep their own Ctrl and Alt shortcuts (Ctrl+C copies, Ctrl+Shift+C in terminals)."
                 Repeater {
-                    model: [["Spotlight", "⌘Space"], ["App Switcher", "⌘⇥"], ["Mission Control", "⌃↑ · F3"], ["Apps", "F4"],
-                            ["Hide / Minimise / Quit", "⌘H · ⌘M · ⌘Q"], ["Close window / tab", "⌘W"], ["Full screen", "⌃⌘F"],
-                            ["Tile left / right", "⌃⌥← · ⌃⌥→"], ["Previous / next Space", "⌃← · ⌃→"], ["Screenshot", "⇧⌘3 · ⇧⌘4 · ⇧⌘5"],
-                            ["Lock Screen", "⌃⌘Q"], ["Force Quit", "⌥⌘⎋"], ["Emoji & Symbols", "⌃⌘Space"], ["Back to your desktop", "⌃⌥⌘R"]]
+                    model: [["Spotlight", "⌘Space"], ["App Switcher", "⌘⇥"], ["Mission Control", "⌘↑ · F3"], ["Apps", "F4"],
+                            ["Hide / Minimise / Quit", "⌘H · ⌘M · ⌘Q"], ["Close window", "⌘W"], ["Full screen", "⌘F"],
+                            ["Tile left / right", "⌥⌘← · ⌥⌘→"], ["Previous / next Space", "⌘← · ⌘→"], ["Screenshot", "⇧⌘3 · ⇧⌘4 · ⇧⌘5"],
+                            ["Lock Screen", "⌘L"], ["Force Quit", "⌥⌘⎋"], ["Emoji & Symbols", "⌃⌘Space"], ["Back to your desktop", "⌃⌥⌘R"]]
                     SRow {
                         required property var modelData
                         required property int index
