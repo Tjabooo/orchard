@@ -271,17 +271,92 @@ function orchard_unmaximize(addr)
         place(w, fill)
     end
 end
+-- A workspace holds one fullscreen-or-maximised window, so an app that opens (or gets) maximised
+-- next to a fullscreen game knocks the game out of fullscreen: Vivaldi opening maximised on the
+-- game's screen left CS2 a floating window, 12-12. Remember each workspace's real-fullscreen
+-- window and, when a maximise pushed it out, give it fullscreen back once the maximise has become
+-- a zoom; the new window stays in front of it, like tabbing out of the game.
+local real_fs = {}                       -- workspace id → address of its real-fullscreen window
+local dropped = {}                       -- workspace id → that address, for a moment after it lost fullscreen
+local function ws_id(w) return w.workspace and w.workspace.id end
+local function restore_fullscreen(ws, addr, front)
+    local p = hl.get_window("address:" .. addr)
+    if not p or (p.fullscreen or 0) ~= 0 or ws_id(p) ~= ws then return end
+    hl.dispatch(hl.dsp.window.fullscreen({ action = "set", window = "address:" .. addr }))
+    real_fs[ws] = addr
+    if hl.get_window("address:" .. front) then
+        hl.dispatch(hl.dsp.focus({ window = "address:" .. front }))
+        hl.dispatch(hl.dsp.window.bring_to_top())
+    end
+end
 hl.on("window.fullscreen", function(w)
-    if not w or (w.fullscreen or 0) ~= 1 then return end
+    if not w then return end
+    local fs, ws = w.fullscreen or 0, ws_id(w)
+    if fs == 2 and ws then real_fs[ws] = w.address end
+    if fs == 0 and ws and real_fs[ws] == w.address then
+        real_fs[ws], dropped[ws] = nil, w.address
+        hl.timer(function() if dropped[ws] == w.address then dropped[ws] = nil end end, { timeout = 500, type = "oneshot" })
+    end
+    if fs ~= 1 then return end
     local addr = w.address                -- a tick later: the maximised box is laid out by then
-    hl.timer(function() orchard_unmaximize(addr) end, { timeout = 1, type = "oneshot" })
+    local game = ws and (dropped[ws] or real_fs[ws])
+    if game == addr then game = nil end
+    hl.timer(function()
+        orchard_unmaximize(addr)
+        if game then restore_fullscreen(ws, game, addr) end
+    end, { timeout = 1, type = "oneshot" })
 end)
-hl.on("window.destroy", function(w) if w then zoomed[w.address] = nil end end)
+hl.on("window.destroy", function(w)
+    if not w then return end
+    zoomed[w.address] = nil
+    for ws, a in pairs(real_fs) do if a == w.address then real_fs[ws] = nil end end
+end)
+
+-- Cascade, like a Mac: a new window that would land exactly on top of another one (a second
+-- terminal opened right on the first, so only one ever showed) steps down and right by a title
+-- bar until it is clear; past the bottom or right edge it starts again at the top-left.
+local CASCADE = 28
+local function cascade(addr)
+    local w = hl.get_window("address:" .. addr)
+    if not w or not w.floating or (w.fullscreen or 0) > 0 or not w.monitor or not w.workspace then return end
+    if w.xwayland and (w.title or "") == "" then return end
+    if tostring(w.workspace.name or ""):sub(1, 8) == "special:" then return end
+    local others = {}
+    for _, o in ipairs(hl.get_windows({ mapped = true, floating = true }) or {}) do
+        if o.address ~= addr and o.workspace and o.workspace.id == w.workspace.id and (o.fullscreen or 0) == 0 then
+            others[#others + 1] = { o.at.x, o.at.y }
+        end
+    end
+    local m, r = w.monitor, w.monitor.reserved or {}
+    local s = m.scale or 1
+    local ax, ay = m.x + (r.left or 0), m.y + (r.top or 0)
+    local aw = m.width / s - (r.left or 0) - (r.right or 0)
+    local ah = m.height / s - (r.top or 0) - (r.bottom or 0)
+    local x, y = w.at.x, w.at.y
+    local function taken()
+        for _, p in ipairs(others) do
+            if math.abs(p[1] - x) <= 6 and math.abs(p[2] - y) <= 6 then return true end
+        end
+        return false
+    end
+    local tries = 0
+    while taken() and tries < 40 do
+        tries = tries + 1
+        x, y = x + CASCADE, y + CASCADE
+        if x + w.size.x > ax + aw or y + w.size.y > ay + ah then
+            x, y = ax + CASCADE * (tries % 8), ay + CASCADE * (tries % 8)   -- wrap to the top-left
+        end
+    end
+    if x ~= w.at.x or y ~= w.at.y then
+        hl.dispatch(hl.dsp.window.move({ x = math.floor(x), y = math.floor(y), window = "address:" .. addr }))
+        if w.xwayland then hl.timer(function() x11_resync(w) end, { timeout = 400, type = "oneshot" }) end
+    end
+end
 
 -- once at map, once a tick later: the client's first commit can still carry its own size
 hl.on("window.open", function(w)
     fit_new(w)
-    hl.timer(function() fit_new(w) end, { timeout = 1, type = "oneshot" })
+    hl.timer(function() fit_new(w); cascade(w.address) end, { timeout = 1, type = "oneshot" })
 end)
 
 do
