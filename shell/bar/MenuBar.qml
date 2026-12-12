@@ -19,8 +19,14 @@ PanelWindow {
     exclusiveZone: Theme.barHeight
     color: "transparent"
     WlrLayershell.namespace: "orchard-bar"
-    WlrLayershell.layer: WlrLayer.Top
-    visible: !Shell.missionOpen
+    // over a fullscreen game only while you're tabbed out of it
+    readonly property bool overGame: Wm.fullscreenBehind(modelData)
+    WlrLayershell.layer: overGame ? WlrLayer.Overlay : WlrLayer.Top
+    // a mapped layer surface keeps its layer, so remap to move it
+    property bool remapping: false
+    onOverGameChanged: { remapping = true; remapTimer.restart() }
+    Timer { id: remapTimer; interval: 30; onTriggered: bar.remapping = false }
+    visible: !Shell.missionOpen && !remapping
 
     readonly property color fg: Theme.barText
 

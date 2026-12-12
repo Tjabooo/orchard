@@ -4,6 +4,7 @@ import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import qs.config
 import qs.services
 import qs.widgets
@@ -24,14 +25,20 @@ PanelWindow {
     readonly property bool autohide: Settings.s.dockAutohide
     property bool revealed: !autohide || hoverArea.containsMouse || dragIndex >= 0 || Shell.popup === "ctx" && Shell.popupScreen === modelData
 
-    visible: primary && !Shell.missionOpen && !Shell.launchpadOpen
+    visible: primary && !Shell.missionOpen && !Shell.launchpadOpen && !remapping
     anchors { bottom: true; left: true; right: true }
     implicitHeight: dockH + margin + (magnify ? Math.ceil(size * (maxScale - 1)) : 0) + 40
     exclusiveZone: autohide ? 0 : dockH + margin
     exclusionMode: ExclusionMode.Normal
     color: "transparent"
     WlrLayershell.namespace: "orchard-dock"
-    WlrLayershell.layer: WlrLayer.Top
+    // over a fullscreen game only while you're tabbed out of it
+    readonly property bool overGame: Wm.fullscreenBehind(modelData)
+    WlrLayershell.layer: overGame ? WlrLayer.Overlay : WlrLayer.Top
+    // a mapped layer surface keeps its layer, so remap to move it
+    property bool remapping: false
+    onOverGameChanged: { remapping = true; remapTimer.restart() }
+    Timer { id: remapTimer; interval: 30; onTriggered: dock.remapping = false }
 
     mask: Region { item: revealed ? hitRect : hotStrip }
     Item { id: hotStrip; anchors.bottom: parent.bottom; width: parent.width; height: 2 }

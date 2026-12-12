@@ -76,6 +76,16 @@ Singleton {
         }
     }
 
+    // A real fullscreen window (a game, a video) on this screen's current workspace that you've
+    // switched away from. The menu bar and Dock then come up over it, so they can be used while it runs.
+    // Maximised (fullscreen mode 1, a Mac zoom) doesn't count.
+    function fullscreenBehind(screen) {
+        const m = Hyprland.monitorFor(screen)
+        const ws = m && m.activeWorkspace ? m.activeWorkspace.id : null
+        if (ws === null) return false
+        return clients.some(c => c.fullscreen === 2 && c.workspace.id === ws && c.address !== activeAddress)
+    }
+
     // ---- app helpers -----------------------------------------------------------------------
     function windowsOf(cls) { return clients.filter(c => c["class"] === cls) }
     function visibleWindowsOf(cls) {
