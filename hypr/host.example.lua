@@ -24,6 +24,9 @@ return {
 
     cursor_size = 24,
 
+    -- class regex of apps that draw their own window buttons (no Mac title bar for them)
+    -- no_title_bar = "^(myapp|otherapp)$",
+
     -- lock at login (when your display manager / tty logs in without a password)
     lock_on_start = false,
 

@@ -249,9 +249,14 @@ if exists(PLUGIN_DIR .. "hyprbars.so") and pcall(hl.plugin.load, PLUGIN_DIR .. "
     button("rgb(ff5f57)", "×", "hyprctl dispatch 'hl.dsp.window.close()'")
     button("rgb(febc2e)", "−", "hyprctl dispatch 'hl.dsp.global(\"orchard:minimize\")'")
     button("rgb(28c840)", "+", "hyprctl dispatch 'hl.dsp.window.fullscreen()'")
-    -- apps that draw their own title bar / window buttons get none from us
+    -- only apps known to draw their own close/minimise buttons skip our bar; everything else
+    -- (Spotify, terminals, most Electron/Qt/X11 apps) gets one, so every window can be closed,
+    -- minimised and moved. Unsure about an app? Leave it out: a bar too many beats none.
     hl.window_rule({ name = "bars-off-csd", ["hyprbars:no_bar"] = true, match = { class =
-        "^(vivaldi.*|chromium|google-chrome.*|brave-browser|firefox|librewolf|zen.*|discord|vesktop|com.t3tools.T3Code|code|code-oss|Code|cursor|Spotify|spotify|steam|org.quickshell|quickshell|org.gnome.*|com.mitchellh.ghostty|obsidian|slack|signal)$" } })
+        "^(vivaldi.*|chromium|google-chrome.*|brave-browser|firefox|librewolf|zen.*|discord|vesktop|com.t3tools.T3Code|code|code-oss|Code|cursor|steam|org.quickshell|quickshell|org.gnome.*|com.mitchellh.ghostty)$" } })
+    if host.no_title_bar then
+        hl.window_rule({ name = "bars-off-host", ["hyprbars:no_bar"] = true, match = { class = host.no_title_bar } })
+    end
 end
 hl.window_rule({ name = "idle-fullscreen", match = { class = ".*" }, idle_inhibit = "fullscreen" })
 hl.window_rule({
