@@ -462,6 +462,7 @@ FloatingWindow {
                 Tog { label: "Wi-Fi"; glyph: "wifi"; iconColor: "#0a84ff"; key: "showWifi" }
                 Tog { label: "Bluetooth"; glyph: "bluetooth"; iconColor: "#0a84ff"; key: "showBluetooth" }
                 Tog { label: "Sound"; glyph: "speaker.3"; iconColor: "#ff2d55"; key: "showSound" }
+                Tog { visible: Vpn.available; label: "VPN"; glyph: "lock.fill"; iconColor: "#0a84ff"; key: "showVpn" }
                 Tog { label: "Now Playing"; glyph: "play.fill"; iconColor: "#ff3b30"; key: "showNowPlaying" }
                 Tog { label: "Spotlight"; glyph: "magnifyingglass"; iconColor: "#8e8e93"; key: "showSpotlight" }
                 Tog { label: "Input Sources"; glyph: "keyboard"; iconColor: "#8e8e93"; key: "showInput" }
@@ -512,7 +513,7 @@ FloatingWindow {
                 title: "Mission Control"
                 SRow { label: "Mission Control"; sub: "Super+Tab or F3, or swipe up with four fingers"
                     SButton { text: "Open"; onClicked: { Shell.settingsOpen = false; Shell.toggleMission() } } }
-                SRow { label: "Switch Spaces"; sub: "Ctrl+Super+← and →, or swipe with three fingers"; last: true }
+                SRow { label: "Spaces"; sub: "One per screen; windows overlap. Mission Control can add more"; last: true }
             }
         }
     }
@@ -690,7 +691,7 @@ FloatingWindow {
                 Repeater {
                     model: [["Spotlight", "Super+S"], ["App Switcher", "Alt+Tab"], ["Mission Control", "Super+Tab · F3"], ["Apps", "F4"],
                             ["Close window", "Alt+F4"], ["Minimise / fill", "Super+↓ · Super+↑"], ["Terminal", "Ctrl+Alt+T"],
-                            ["Snap left / right", "Super+← · Super+→"], ["Previous / next Space", "Ctrl+Super+← · →"], ["Screenshot", "Print · Super+Print · Super+Shift+S"],
+                            ["Snap left / right", "Super+← · Super+→"], ["Screenshot", "Print · Super+Print · Super+Shift+S"],
                             ["Lock Screen", "Super+L"], ["Force Quit", "Ctrl+Shift+Esc"], ["Emoji & Symbols", "Super+."], ["Back to your desktop", "Ctrl+Alt+Super+R"]]
                     SRow {
                         required property var modelData

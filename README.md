@@ -117,15 +117,15 @@ normal shortcuts (Ctrl+C copies, Ctrl+Shift+C in terminals, Alt+← goes back).
 | Super+← · Super+→ · Super+↑ · Super+↓ | snap left / right · fill · minimise |
 | Super+Tab or F3 | Mission Control |
 | F4 | Apps |
-| Ctrl+Super+← / → · Super+1…9 · Super+Shift+1…9 | previous / next Space · Space n · move window to Space n |
 | Print · Super+Print · Super+Shift+S | screenshot area · screen · toolbar (Ctrl+Print copies an area) |
 | Super+Space | next keyboard layout |
 | Ctrl+Shift+Esc | Force Quit |
 | Super+L · Ctrl+Alt+Del | lock · log out |
 | Ctrl+Alt+Super+R | back to your own desktop |
 
-Trackpad: three fingers sideways switch Spaces, four up opens Mission Control, four down App
-Exposé, pinch opens Apps.
+One Space per screen, windows overlap freely (`orchard gather` pulls stray windows onto it when
+orchard starts). Trackpad: four fingers up opens Mission Control, four down App Exposé, pinch
+opens Apps.
 
 ## Configuration
 

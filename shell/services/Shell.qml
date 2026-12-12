@@ -43,11 +43,14 @@ Singleton {
     property var minFx: null             // { screen, address, x, y, w, h, tx, ty, tw, restore, swap }
     function animateMinimize(c, restore, swap) {
         if (minFx || !c || !c.at || !c.size) return false
-        const mon = Hyprland.monitors.values.find(m => m.id === c.monitor)
+        // the window's own screen (restore: the screen it was minimised from); no visible Dock
+        // there (it only shows on the primary screen) = no animation, just do it
+        const monId = restore && Wm.minFrom[c.address] ? Wm.minFrom[c.address].monitor : c.monitor
+        const mon = Hyprland.monitors.values.find(m => m.id === monId)
         if (!mon) return false
-        const screen = restore ? (Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : mon.name) : mon.name
+        const screen = mon.name
         const dock = docks[screen]
-        if (!dock || !dock.minTarget) return false
+        if (!dock || !dock.minTarget || !dock.visible) return false
         const sm = Hyprland.monitors.values.find(m => m.name === screen) || mon
         const t = dock.minTarget(c.address, restore)
         minFx = { screen: screen, address: c.address, x: c.at[0] - sm.x, y: c.at[1] - sm.y,

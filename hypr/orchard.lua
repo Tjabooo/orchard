@@ -319,14 +319,8 @@ hl.bind("F3",                   global("mission"))
 hl.bind("XF86LaunchA",          global("mission"))
 hl.bind("F4",                   global("launchpad"))
 hl.bind("XF86LaunchB",          global("launchpad"))
-hl.bind("CTRL + SUPER + left",  hl.dsp.focus({ workspace = "m-1" }))     -- previous Space
-hl.bind("CTRL + SUPER + right", hl.dsp.focus({ workspace = "m+1" }))     -- next Space
-for i = 1, 9 do
-    hl.bind("SUPER + " .. i,         hl.dsp.focus({ workspace = i }))    -- Super+1…9 Space N
-    hl.bind("SUPER + SHIFT + " .. i, hl.dsp.window.move({ workspace = i }))
-end
-hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
-hl.gesture({ fingers = 4, direction = "horizontal", action = "workspace" })
+-- One Space per screen and windows overlap freely, like a Mac with a single desktop: no
+-- number keys or swipes that hop between workspaces (Mission Control can still add Spaces).
 hl.gesture({ fingers = 4, direction = "up",   action = function() hl.dispatch(global("mission")) end })
 hl.gesture({ fingers = 4, direction = "down", action = function() hl.dispatch(global("appExpose")) end })
 hl.gesture({ fingers = 4, direction = "pinch", action = function() hl.dispatch(global("launchpad")) end })

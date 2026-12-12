@@ -10,7 +10,8 @@
 #   orchard sound <name>                       UI sound (screenshot, trash, volume, alert, login)
 #   orchard quit-app                           close every window of the frontmost app
 #   orchard build-plugins                      build hyprbars (title bars) for the running Hyprland
-#   orchard fit                                pull floating windows back inside the usable area
+#   orchard gather                             one Space per screen: pull every window onto it
+#   orchard fit                                (gather, then) pull floating windows back inside the usable area
 #                                               (below the menu bar, above the Dock); shrink to 80 %
 #                                               the ones bigger than it. Runs at start + on window open
 #   orchard osd volume|brightness              show the HUD
@@ -64,6 +65,22 @@ if c.get("fullscreen"): run(f'hl.dsp.window.fullscreen({{ mode = "maximized", ac
 if not c["floating"]: run(f'hl.dsp.window.float({{ action = "enable", {sel} }})')
 run(f'hl.dsp.window.resize({{ x = {w}, y = {h}, {sel} }})')
 run(f'hl.dsp.window.move({{ x = {x}, y = {y}, {sel} }})')
+PY
+}
+
+gather() { # one Space per screen: windows on a screen's other workspaces join the one it shows
+    python3 - <<'PY'
+import json, subprocess
+j = lambda *a: json.loads(subprocess.run(["hyprctl", *a, "-j"], capture_output=True, text=True).stdout)
+def run(s): subprocess.run(["hyprctl", "dispatch", s], capture_output=True)
+shown = {m["name"]: m["activeWorkspace"]["name"] for m in j("monitors")}
+wsmon = {w["name"]: w["monitor"] for w in j("workspaces")}
+for c in j("clients"):
+    ws = c["workspace"]
+    if ws.get("type") != "normal" or not c["mapped"]: continue
+    target = shown.get(wsmon.get(ws["name"], ""))
+    if target and target != ws["name"]:
+        run(f'hl.dsp.window.move({{ workspace = "{target}", window = "address:{c["address"]}", follow = false }})')
 PY
 }
 
@@ -490,7 +507,8 @@ case "$cmd" in
     sound)      sound "$@" ;;
     screenshot) screenshot "$@" ;;
     quit-app)   quit_app ;;
-    fit)        fit ;;
+    fit)        gather; fit ;;
+    gather)     gather ;;
     build-plugins) build_plugins ;;
     look-apply) look_apply ;;
     windows)    windows "$1" ;;

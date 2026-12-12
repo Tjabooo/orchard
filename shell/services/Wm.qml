@@ -121,6 +121,9 @@ Singleton {
         c = c || activeClient
         if (!c) return
         c = clients.find(w => w.address === c.address) || c
+        // remember its Space and screen: restoring puts it back there, like macOS
+        if (c.workspace && !String(c.workspace.name).startsWith("special:"))
+            minFrom[c.address] = { workspace: c.workspace.name, monitor: c.monitor }
         const go = () => dispatch("hl.dsp.window.move({ workspace = " + q(minimizedWs) + ", window = " + sel(c.address) + ", follow = false })")
         if (!Shell.animateMinimize(c, false, go)) go()
     }
@@ -137,9 +140,17 @@ Singleton {
         for (const w of clients) if (isHidden(w))
             dispatch("hl.dsp.window.move({ workspace = " + q(focusedWorkspace) + ", window = " + sel(w.address) + ", follow = false })")
     }
+    property var minFrom: ({})          // address → { workspace, monitor } it was minimised from
     function unminimize(c) {
         if (!c) return
-        const back = () => focusWindow(c)
+        const from = minFrom[c.address]
+        const back = () => {
+            delete minFrom[c.address]
+            if (!from) { focusWindow(c); return }
+            dispatch("hl.dsp.window.move({ workspace = " + q(from.workspace) + ", window = " + sel(c.address) + " })")
+            dispatch("hl.dsp.focus({ window = " + sel(c.address) + " })")
+            dispatch("hl.dsp.window.bring_to_top()")
+        }
         if (!Shell.animateMinimize(c, true, back)) back()
     }
     function toggleZoom(c) {
