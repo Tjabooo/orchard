@@ -293,6 +293,10 @@ INI
         printf '[Icon Theme]\nName=Default\nComment=Default cursor theme (orchard)\nInherits=macOS\n' > "$idx/index.theme"
     done
     hyprctl setcursor macOS 24 >/dev/null 2>&1 || true
+    # San Francisco everywhere fontconfig decides (Qt, Electron, web pages asking for system-ui /
+    # -apple-system / Helvetica, monospace = SF Mono); `orchard leave` removes it again
+    mkdir -p "$c/fontconfig/conf.d"
+    ln -sfn "$REPO/looks/fontconfig/50-orchard.conf" "$c/fontconfig/conf.d/50-orchard.conf"
     local rf="${XDG_DATA_HOME:-$HOME/.local/share}/rice/orchard.rice"
     [[ -f "$rf" ]] && grep -q '^leave=.*orchard windows restore$' "$rf" && sed -i "s|^leave=.*|leave=$REPO/bin/orchard leave|" "$rf"
     appearance "$(cat "$STATE/appearance" 2>/dev/null || echo light)"
@@ -539,6 +543,7 @@ case "$cmd" in
     osd)        ipc osd "$1" ;;
     appearance) appearance "$@" ;;
     apps-look)  apps_look "$@" ;;
-    leave)      windows restore; apps_look_bg restore ;;
+    leave)      windows restore; apps_look_bg restore
+                rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/fontconfig/conf.d/50-orchard.conf" ;;
     *) sed -n '2,13p' "$0"; exit 1 ;;
 esac
