@@ -71,7 +71,7 @@ PanelWindow {
         sourceComponent: layer.kind === "menu" ? menuComp
             : layer.kind === "cc" ? ccComp
             : layer.kind === "nc" ? ncComp
-            : ["wifi", "battery", "bt", "sound", "input"].includes(layer.kind) ? statusComp
+            : ["wifi", "battery", "bt", "sound", "input", "vpn"].includes(layer.kind) ? statusComp
             : null
         x: {
             if (!item) return 0

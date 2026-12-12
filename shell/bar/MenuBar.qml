@@ -216,6 +216,21 @@ PanelWindow {
             }
 
             BarButton {
+                visible: Settings.s.showVpn && Vpn.available
+                popupId: "vpn"
+                screen: bar.modelData
+                menuLike: false
+                onActivated: Vpn.refresh()
+                VpnBadge {
+                    anchors.verticalCenter: parent.verticalCenter
+                    size: 14
+                    filled: Vpn.connected
+                    color: Vpn.wantsOn ? bar.fg : Theme.barTextDim
+                    opacity: Vpn.busy ? 0.6 : 1
+                }
+            }
+
+            BarButton {
                 visible: Sys.hasBattery
                 popupId: "battery"
                 screen: bar.modelData

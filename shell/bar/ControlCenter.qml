@@ -176,6 +176,46 @@ Item {
             }
         }
 
+        // VPN (Mullvad): circle toggles, the rest opens the server menu
+        Module {
+            visible: Vpn.available
+            width: col.width; height: 58
+            color: vpnMouse.containsMouse ? Theme.moduleHover : Theme.module
+            MouseArea {
+                id: vpnMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                onClicked: { Vpn.refresh(); Shell.openPopup("vpn", Shell.popupScreen, Shell.popupX, Shell.popupRight) }
+            }
+            Circle {
+                id: vpnCircle
+                x: 12; anchors.verticalCenter: parent.verticalCenter
+                on: Vpn.connected
+                color: Vpn.connected ? Theme.accent
+                    : Vpn.busy ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.45)
+                    : (Theme.dark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.08))
+                onClicked: Vpn.toggle()
+                VpnBadge { anchors.centerIn: parent; size: 11; color: Vpn.connected || Vpn.busy ? "white" : Theme.text }
+            }
+            Column {
+                anchors.left: vpnCircle.right; anchors.leftMargin: 9
+                anchors.right: vpnChevron.left; anchors.rightMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                Text { text: "VPN"; font.family: Theme.font; font.pixelSize: 13; font.weight: Font.DemiBold; color: Theme.text }
+                Text {
+                    width: parent.width
+                    text: Vpn.summary
+                    elide: Text.ElideRight
+                    font.family: Theme.font; font.pixelSize: 11; color: Theme.textSecondary
+                }
+            }
+            Glyph {
+                id: vpnChevron
+                anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+                name: "chevron.right"; size: 11; color: Theme.textSecondary
+            }
+        }
+
         Module {
             visible: Sys.hasBacklight
             width: col.width; height: 62

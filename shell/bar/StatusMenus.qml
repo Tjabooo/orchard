@@ -7,11 +7,11 @@ import qs.config
 import qs.services
 import qs.widgets
 
-// The menus behind the menu bar extras: Wi-Fi, Battery, Bluetooth, Sound, Input Source.
+// The menus behind the menu bar extras: Wi-Fi, Battery, Bluetooth, Sound, Input Source, VPN.
 Item {
     id: root
     property string kind
-    implicitWidth: 300
+    implicitWidth: kind === "vpn" ? 320 : 300
     implicitHeight: col.implicitHeight + 12
 
     Popover {
@@ -31,7 +31,8 @@ Item {
                 : root.kind === "battery" ? battery
                 : root.kind === "bt" ? bt
                 : root.kind === "sound" ? sound
-                : root.kind === "input" ? input : null
+                : root.kind === "input" ? input
+                : root.kind === "vpn" ? vpn : null
         }
     }
 
@@ -311,6 +312,268 @@ Item {
             Sep {}
             MenuRow { accentHover: true; text: "Show Emoji & Symbols"; onClicked: { Shell.closePopup(); Shell.openSpotlight("emoji") } }
             MenuRow { accentHover: true; text: "Open Keyboard Settings…"; onClicked: { Shell.closePopup(); Shell.openSettings("keyboard") } }
+        }
+    }
+
+    // ---- VPN (Mullvad) ----------------------------------------------------------------------
+    // label on the left, value on the right (read-only facts)
+    component KV: Item {
+        id: kv
+        property string label
+        property string value
+        width: parent ? parent.width : 300
+        height: 24
+        Text {
+            id: kvl
+            x: 10; anchors.verticalCenter: parent.verticalCenter
+            text: kv.label
+            font.family: Theme.font; font.pixelSize: 13; color: Theme.textSecondary
+        }
+        Text {
+            anchors.left: kvl.right; anchors.leftMargin: 12
+            anchors.right: parent.right; anchors.rightMargin: 10
+            anchors.verticalCenter: parent.verticalCenter
+            horizontalAlignment: Text.AlignRight
+            text: kv.value
+            elide: Text.ElideMiddle
+            font.family: Theme.font; font.pixelSize: 13; color: Theme.text
+        }
+    }
+    // server picker row: checkmark column, name, note, optional disclosure chevron
+    component PickRow: Item {
+        id: pr
+        property string text
+        property string sub
+        property bool checked: false
+        property int indent: 0
+        property int expander: -1        // -1 none, 0 collapsed, 1 expanded
+        property bool dim: false
+        readonly property bool hot: pm.containsMouse && !pr.dim
+        signal clicked()
+        signal expand()
+        width: parent ? parent.width : 300
+        height: 26
+        Rectangle { anchors.fill: parent; radius: 7; color: Theme.accent; visible: pr.hot }
+        Glyph {
+            x: 9 + pr.indent; anchors.verticalCenter: parent.verticalCenter
+            visible: pr.checked
+            name: "checkmark"; size: 11
+            color: pr.hot ? "white" : Theme.text
+        }
+        Text {
+            id: prText
+            x: 26 + pr.indent; anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, parent.width - x - chev.width - (prSub.text ? prSub.implicitWidth + 10 : 0))
+            text: pr.text
+            elide: Text.ElideRight
+            font.family: Theme.font; font.pixelSize: 13
+            color: pr.dim ? Theme.textDisabled : pr.hot ? "white" : Theme.text
+        }
+        Text {
+            id: prSub
+            anchors.right: chev.left; anchors.rightMargin: 4
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, parent.width - prText.x - prText.implicitWidth - chev.width - 14)
+            horizontalAlignment: Text.AlignRight
+            text: pr.sub
+            elide: Text.ElideRight
+            font.family: Theme.font; font.pixelSize: 11
+            color: pr.hot ? Qt.rgba(1, 1, 1, 0.8) : Theme.textSecondary
+        }
+        MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; enabled: !pr.dim; onClicked: pr.clicked() }
+        Item {
+            id: chev
+            anchors.right: parent.right
+            width: pr.expander >= 0 ? 28 : 6; height: parent.height
+            Glyph {
+                visible: pr.expander >= 0
+                anchors.centerIn: parent
+                name: pr.expander === 1 ? "chevron.down" : "chevron.right"; size: 9
+                color: pr.hot ? "white" : Theme.textSecondary
+            }
+            MouseArea { anchors.fill: parent; enabled: pr.expander >= 0; onClicked: pr.expand() }
+        }
+    }
+
+    Component {
+        id: vpn
+        Column {
+            id: vc
+            width: parent ? parent.width : 308
+            property string query: ""
+            property var opened: ({})                     // country code -> expanded
+            readonly property string q: query.trim().toLowerCase()
+            readonly property var sel: Vpn.selected
+            function has(s) { return (s || "").toLowerCase().includes(vc.q) }
+            function cityOn(cc, c) { return (sel.kind === "city" || sel.kind === "host") && sel.cc === cc && sel.city === c }
+            function toggleOpen(cc) { const o = Object.assign({}, vc.opened); o[cc] = !o[cc]; vc.opened = o }
+            Component.onCompleted: {
+                Vpn.refresh()
+                if (sel.cc) { const o = {}; o[sel.cc] = true; vc.opened = o }
+            }
+
+            Header { title: "VPN"; hasSwitch: Vpn.status !== "down"; on: Vpn.wantsOn; onToggled: v => Vpn.setConnected(v) }
+
+            // the service, with its state
+            Item {
+                width: parent.width; height: 42
+                Rectangle {
+                    id: vpnDot
+                    x: 8; anchors.verticalCenter: parent.verticalCenter
+                    width: 26; height: 26; radius: 13
+                    color: Vpn.connected ? Theme.accent : Vpn.busy ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.45) : Theme.fillStrong
+                    VpnBadge { anchors.centerIn: parent; size: 10; color: Vpn.connected || Vpn.busy ? "white" : Theme.text }
+                }
+                Column {
+                    anchors.left: vpnDot.right; anchors.leftMargin: 9
+                    anchors.right: parent.right; anchors.rightMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    Text { text: "Mullvad VPN"; font.family: Theme.font; font.pixelSize: 13; color: Theme.text }
+                    Text {
+                        width: parent.width
+                        text: Vpn.status === "error" && Vpn.errorText ? "Error: " + Vpn.errorText : Vpn.stateLabel
+                        elide: Text.ElideRight
+                        font.family: Theme.font; font.pixelSize: 11
+                        color: Vpn.status === "error" ? "#ff453a" : Theme.textSecondary
+                    }
+                }
+            }
+            KV { visible: Vpn.wantsOn && Vpn.hostname !== ""; label: "Server"; value: Vpn.hostname }
+            KV { visible: Vpn.wantsOn && Vpn.place !== ""; label: "Location"; value: Vpn.place }
+            KV { visible: Vpn.wantsOn && Vpn.ip !== ""; label: "IP Address"; value: Vpn.ip }
+            Item { width: 1; height: 4; visible: Vpn.wantsOn }
+
+            Sep {}
+            SectionHeader { text: "Server" }
+            // search
+            Item {
+                width: parent.width; height: 32
+                Rectangle {
+                    x: 8; y: 2; width: parent.width - 16; height: 26; radius: 7
+                    color: Theme.control
+                    border.width: search.activeFocus ? 1 : 0
+                    border.color: Theme.accent
+                    Glyph {
+                        id: searchGlyph
+                        x: 8; anchors.verticalCenter: parent.verticalCenter
+                        name: "magnifyingglass"; size: 11; color: Theme.textSecondary
+                    }
+                    TextInput {
+                        id: search
+                        anchors.left: searchGlyph.right; anchors.leftMargin: 6
+                        anchors.right: parent.right; anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        font.family: Theme.font; font.pixelSize: 13; color: Theme.text
+                        selectByMouse: true
+                        clip: true
+                        onTextChanged: vc.query = text
+                        Keys.onEscapePressed: { if (text) text = ""; else Shell.closePopup() }
+                        Text {
+                            visible: !search.text
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Search countries and cities"
+                            font: search.font; color: Theme.textSecondary
+                        }
+                    }
+                }
+            }
+
+            Flickable {
+                id: flick
+                width: parent.width
+                height: Math.min(list.implicitHeight, 300)
+                contentHeight: list.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                Column {
+                    id: list
+                    width: flick.width
+
+                    PickRow {
+                        visible: vc.q === ""
+                        text: "Automatic"; sub: "Any location"
+                        checked: vc.sel.kind === "any"
+                        onClicked: Vpn.setAnywhere()
+                    }
+                    SectionHeader {
+                        visible: customRep.count > 0 && Vpn.customLists.some(l => vc.has(l.name) || l.places.some(p => vc.has(p)))
+                        text: "Custom Lists"
+                    }
+                    Repeater {
+                        id: customRep
+                        model: Vpn.customLists.filter(l => vc.q === "" || vc.has(l.name) || l.places.some(p => vc.has(p)))
+                        PickRow {
+                            required property var modelData
+                            text: modelData.name
+                            sub: modelData.relays.length ? modelData.relays.length + (modelData.relays.length === 1 ? " server · " : " servers · ") + modelData.places.join(", ")
+                                : modelData.places.join(", ")
+                            checked: vc.sel.kind === "list" && vc.sel.name === modelData.name
+                            onClicked: Vpn.setCustomList(modelData.name)
+                        }
+                    }
+                    SectionHeader { visible: Vpn.customLists.length > 0 || vc.q !== ""; text: "Locations" }
+                    Item {
+                        visible: !Vpn.relaysLoaded
+                        width: parent.width; height: 26
+                        Text { x: 26; anchors.verticalCenter: parent.verticalCenter; text: "Loading servers…"; font.family: Theme.font; font.pixelSize: 13; color: Theme.textSecondary }
+                    }
+                    Repeater {
+                        // countries the ownership filter rules out entirely are left out (they could never connect)
+                        model: Vpn.countries.filter(c => c.cities.some(ci => Vpn.usable(ci))
+                            && (vc.q === "" || vc.has(c.name) || c.code === vc.q || c.cities.some(ci => vc.has(ci.name))))
+                        Column {
+                            id: cRow
+                            required property var modelData
+                            readonly property var country: modelData
+                            readonly property bool usable: country.cities.some(ci => Vpn.usable(ci))
+                            readonly property bool expanded: country.cities.length > 1 && (vc.q !== "" || !!vc.opened[country.code])
+                            width: list.width
+                            PickRow {
+                                text: cRow.country.name
+                                dim: !cRow.usable
+                                sub: !cRow.usable ? "No matching servers"
+                                    : !cRow.expanded && vc.sel.cc === cRow.country.code && vc.sel.kind !== "country"
+                                        ? (cRow.country.cities.find(ci => ci.code === vc.sel.city) || { name: "" }).name : ""
+                                checked: vc.sel.kind === "country" && vc.sel.cc === cRow.country.code
+                                    || (cRow.country.cities.length === 1 && vc.cityOn(cRow.country.code, cRow.country.cities[0].code))
+                                expander: cRow.country.cities.length > 1 && cRow.usable ? (cRow.expanded ? 1 : 0) : -1
+                                onClicked: Vpn.setLocation(cRow.country.code, "")
+                                onExpand: vc.toggleOpen(cRow.country.code)
+                            }
+                            Repeater {
+                                model: cRow.expanded
+                                    ? cRow.country.cities.filter(ci => vc.q === "" || vc.has(cRow.country.name) || vc.has(ci.name)) : []
+                                PickRow {
+                                    required property var modelData
+                                    indent: 16
+                                    text: modelData.name
+                                    dim: !Vpn.usable(modelData)
+                                    sub: dim ? (Vpn.ownership === "owned" ? "Rented only" : "Mullvad-owned only") : ""
+                                    checked: vc.cityOn(cRow.country.code, modelData.code)
+                                    onClicked: Vpn.setLocation(cRow.country.code, modelData.code)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Sep {}
+            Item {
+                width: parent.width; height: 30
+                Text { x: 10; anchors.verticalCenter: parent.verticalCenter; text: "Auto-Connect"; font.family: Theme.font; font.pixelSize: 13; color: Theme.text }
+                MacSwitch {
+                    anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
+                    checked: Vpn.autoConnect
+                    onToggled: v => Vpn.setAutoConnect(v)
+                }
+            }
+            KV { label: "Lockdown Mode"; value: Vpn.lockdown ? "On" : "Off" }
+            KV { label: "Local Network Sharing"; value: Vpn.lanSharing ? "On" : "Off" }
+            KV { visible: Vpn.ownership !== "any"; label: "Servers"; value: Vpn.ownership === "owned" ? "Mullvad-owned only" : "Rented only" }
+            Item { width: 1; height: 4 }
+            Sep { visible: Vpn.wantsOn }
+            MenuRow { visible: Vpn.wantsOn; text: "Reconnect"; onClicked: Vpn.reconnect() }
         }
     }
 }
