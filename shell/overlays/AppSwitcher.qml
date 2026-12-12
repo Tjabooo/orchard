@@ -17,7 +17,31 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.namespace: "orchard-overlay"
     WlrLayershell.layer: WlrLayer.Overlay
+    // Hyprland 0.57 suppresses a release bind on Alt once the ALT+Tab chord has fired, so the
+    // switcher takes the keyboard while it is open and commits on the Alt release itself.
+    // ALT+Tab / ALT+SHIFT+Tab still step through Hyprland's binds (they run before clients).
+    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region { item: panel }
+
+    onVisibleChanged: if (visible) keys.forceActiveFocus()
+
+    Item {
+        id: keys
+        focus: true
+        Keys.onReleased: ev => {
+            if (ev.key === Qt.Key_Alt || ev.key === Qt.Key_AltGr || !(ev.modifiers & Qt.AltModifier)) {
+                ev.accepted = true
+                Shell.switcherCommit()
+            }
+        }
+        Keys.onPressed: ev => {
+            ev.accepted = true
+            if (ev.key === Qt.Key_Escape) Shell.switcherOpen = false
+            else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter || ev.key === Qt.Key_Space) Shell.switcherCommit()
+            else if (ev.key === Qt.Key_Right || ev.key === Qt.Key_Down) Shell.switcherStep(1)
+            else if (ev.key === Qt.Key_Left || ev.key === Qt.Key_Up) Shell.switcherStep(-1)
+        }
+    }
 
     readonly property int icon: Math.min(110, Math.floor((width - 120) / Math.max(1, Shell.switcherApps.length) - 22))
 
