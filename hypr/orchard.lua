@@ -56,6 +56,9 @@ for k, v in pairs(host.input or {}) do
     if k == "touchpad" then for tk, tv in pairs(v) do input.touchpad[tk] = tv end else input[k] = v end
 end
 hl.config({ input = input })
+-- a fullscreen app (games, video) covers the menu bar and Dock, like a Mac's fullscreen Space;
+-- Hyprland would otherwise let a bar that (re)starts during the game draw on top of it
+hl.config({ layers = { allow_new_top_layers_over_existing_fullscreen = false } })
 for _, d in ipairs(host.devices or {}) do hl.device(d) end
 
 ------------------------------------------------------------------

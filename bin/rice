@@ -48,6 +48,9 @@ GSETTINGS_KEYS=(
     "org.gnome.desktop.wm.preferences button-layout"
 )
 LOOK_FILES=(gtk-3.0/settings.ini gtk-3.0/gtk.css gtk-4.0/settings.ini gtk-4.0/gtk.css gtk-4.0/gtk-dark.css gtk-4.0/assets)
+# the fallback cursor theme (XWayland and apps that ignore GTK settings, and the compositor before
+# its config runs): rices replace it, so it is saved and restored with the look
+CURSOR_DEFAULTS=("$HOME/.icons/default/index.theme" "${XDG_DATA_HOME:-$HOME/.local/share}/icons/default/index.theme")
 
 save_look() {
     local d="$STATE_DIR/saved-default"
@@ -68,6 +71,15 @@ save_look() {
         fi
     done
     printf '%s %s\n' "${XCURSOR_THEME:-}" "${XCURSOR_SIZE:-24}" > "$d/cursor"
+    save_cursor_defaults "$d"
+}
+
+save_cursor_defaults() { # dir
+    local i
+    for i in "${!CURSOR_DEFAULTS[@]}"; do
+        if [[ -f "${CURSOR_DEFAULTS[$i]}" ]]; then cp -a "${CURSOR_DEFAULTS[$i]}" "$1/cursor-default.$i"
+        else : > "$1/cursor-default.$i.absent"; fi
+    done
 }
 
 restore_look() {
@@ -87,6 +99,11 @@ restore_look() {
             gsettings set $key "$val" 2>/dev/null || true
         done < "$d/gsettings"
     fi
+    local i
+    for i in "${!CURSOR_DEFAULTS[@]}"; do
+        if [[ -f "$d/cursor-default.$i" ]]; then mkdir -p "$(dirname "${CURSOR_DEFAULTS[$i]}")"; cp -a "$d/cursor-default.$i" "${CURSOR_DEFAULTS[$i]}"
+        elif [[ -f "$d/cursor-default.$i.absent" ]]; then rm -f "${CURSOR_DEFAULTS[$i]}"; fi
+    done
     local cur size
     read -r cur size < "$d/cursor" || true
     [[ -n "${cur:-}" ]] && hyprctl setcursor "$cur" "${size:-24}" >/dev/null 2>&1 || true

@@ -285,6 +285,13 @@ INI
         gsettings set org.gnome.desktop.interface monospace-font-name 'SF Mono 10'
         gsettings set org.gnome.desktop.wm.preferences button-layout 'close,minimize,maximize:'
     fi
+    # fallback cursor theme too (XWayland apps like Steam, and Hyprland before its config runs);
+    # rice saved yours and puts it back when you switch away
+    local idx
+    for idx in "$HOME/.icons/default" "${XDG_DATA_HOME:-$HOME/.local/share}/icons/default"; do
+        mkdir -p "$idx"
+        printf '[Icon Theme]\nName=Default\nComment=Default cursor theme (orchard)\nInherits=macOS\n' > "$idx/index.theme"
+    done
     hyprctl setcursor macOS 24 >/dev/null 2>&1 || true
     local rf="${XDG_DATA_HOME:-$HOME/.local/share}/rice/orchard.rice"
     [[ -f "$rf" ]] && grep -q '^leave=.*orchard windows restore$' "$rf" && sed -i "s|^leave=.*|leave=$REPO/bin/orchard leave|" "$rf"

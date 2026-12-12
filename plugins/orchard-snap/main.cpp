@@ -7,6 +7,8 @@
 //  - a window dragged by its title bar stops at the menu bar
 //  - letting go at the very top of a screen calls the Lua function `orchard_snap_top(address)`
 //    (orchard.lua maximises the window there)
+//  - focusing a fullscreen app puts the other windows of its screen back behind it: Hyprland lets
+//    every new floating window (all of them, in orchard) stay above fullscreen forever
 //  - an app's own minimise button (xdg set_minimized / X11 iconify) posts the same `minimized`
 //    event a taskbar's request does; Hyprland 0.57 drops the app's request on the floor
 #include <hyprland/src/plugins/PluginAPI.hpp>
@@ -25,6 +27,7 @@
 #include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
 #include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
 #include <hyprland/src/pointer/cursor/CursorShapeOverrideController.hpp>
+#include <hyprland/src/render/decorations/DecorationPositioner.hpp>
 #include <hyprland/src/ipc/s2/S2.hpp>
 #include <hyprland/src/xwayland/XWayland.hpp>
 #include <hyprland/src/xwayland/XSurface.hpp>
@@ -46,12 +49,22 @@ namespace {
     uint8_t             g_hoverEdge = CORNER_NONE;
     CHyprSignalListener g_move, g_button, g_ended;
     CFunctionHook*      g_clientMessageHook = nullptr;
-    CHyprSignalListener g_open;
+    CHyprSignalListener g_open, g_active;
     std::vector<std::pair<PHLWINDOWREF, CHyprSignalListener>> g_stateListeners;
     void*               g_windowForXID      = nullptr;
 
     bool                usable(const PHLWINDOW& w) {
         return validMapped(w) && !w->isHidden() && w->m_workspace && w->m_workspace->visible() && !Fullscreen::controller()->isFullscreen(w);
+    }
+
+    // the window as you see its frame: surface + title bar (reserved decorations) + border.
+    // getFullWindowBoundingBox also counts the drop shadow, which reaches far beyond the frame.
+    CBox frameBox(const PHLWINDOW& w) {
+        const auto MAIN = w->getWindowMainSurfaceBox();
+        const auto RES  = g_pDecorationPositioner->getWindowDecorationReserved(w);
+        const auto B    = sc<double>(w->presentation().borderSize());
+        return {MAIN.x - RES.topLeft.x - B, MAIN.y - RES.topLeft.y - B, MAIN.width + RES.topLeft.x + RES.bottomRight.x + 2 * B,
+                MAIN.height + RES.topLeft.y + RES.bottomRight.y + 2 * B};
     }
 
     const char* cursorFor(uint8_t edge) {
@@ -76,7 +89,7 @@ namespace {
             const auto& w = *it;
             if (!usable(w) || !w->isFloating())
                 continue;
-            const auto FULL = w->getFullWindowBoundingBox();
+            const auto FULL = frameBox(w);
             if (FULL.containsPoint(p))
                 return {nullptr, CORNER_NONE};
             const CBox OUTER = {FULL.x - GRAB, FULL.y - GRAB, FULL.width + 2 * GRAB, FULL.height + 2 * GRAB};
@@ -114,7 +127,7 @@ namespace {
         if (!MON)
             return;
         const auto WORK = MON->logicalBoxMinusReserved();
-        const auto FULL = w->getFullWindowBoundingBox();
+        const auto FULL = frameBox(w);
         const auto OVER = WORK.y - FULL.y;
         if (OVER <= 0.5)
             return;
@@ -176,6 +189,21 @@ namespace {
             return;
         }
         clamp(w);
+    }
+
+    // ---- fullscreen apps cover the screen again when you return to them ---------------------
+    void onActive(const PHLWINDOW& w) {
+        if (!validMapped(w) || !w->m_workspace)
+            return;
+        const auto FS = Fullscreen::controller()->getFullscreenWindow(w->m_workspace);
+        if (!FS || FS != w)
+            return;
+        std::vector<PHLWINDOW> over;
+        for (const auto& o : Desktop::windowState()->windows())
+            if (o != w && validMapped(o) && o->m_workspace == w->m_workspace && o->isAllowedOverFullscreen() && !(o->m_state & Desktop::View::WINDOW_STATE_PINNED))
+                over.push_back(o);
+        for (const auto& o : over)
+            Desktop::windowState()->lower(o); // also clears "allowed over fullscreen" and fades it out
     }
 
     // ---- app-requested minimise ----------------------------------------------------------------
@@ -255,6 +283,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_button = Event::bus()->m_events.input.mouse.button.listen([](IPointer::SButtonEvent e, Event::SCallbackInfo& info) { onButton(e, info); });
     g_ended  = g_layoutManager->dragController()->m_events.ended.listen([] { onEnded(); });
     g_open   = Event::bus()->m_events.window.open.listen([](PHLWINDOW w) { watchState(w); });
+    g_active = Event::bus()->m_events.window.active.listen([](PHLWINDOW w, Desktop::eFocusReason) { onActive(w); });
     for (const auto& w : Desktop::windowState()->windows())
         watchState(w);
 
@@ -275,6 +304,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
     g_button.reset();
     g_ended.reset();
     g_open.reset();
+    g_active.reset();
     g_stateListeners.clear();
     if (g_hoverEdge != CORNER_NONE)
         Pointer::Cursor::overrideController->unsetOverride(Pointer::Cursor::CURSOR_OVERRIDE_WINDOW_EDGE);

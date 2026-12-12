@@ -386,6 +386,7 @@ PanelWindow {
                     label: dock.nameOf(entry)
                     running: cls !== ""
                     baseSize: dock.size
+                rowLeft: dock.baseLeft
                     magnify: dock.magnify
                     maxScale: dock.maxScale
                     mouseX: dock.baseMouse
@@ -432,6 +433,7 @@ PanelWindow {
                     running: false
                     minimizedWindow: true
                     baseSize: dock.size
+                rowLeft: dock.baseLeft
                     magnify: dock.magnify
                     maxScale: dock.maxScale
                     mouseX: dock.baseMouse
@@ -452,6 +454,7 @@ PanelWindow {
                 iconSource: Apps.icon("folder-download")
                 label: "Downloads"
                 baseSize: dock.size
+                rowLeft: dock.baseLeft
                 magnify: dock.magnify
                 maxScale: dock.maxScale
                 mouseX: dock.baseMouse
@@ -470,6 +473,7 @@ PanelWindow {
                 iconSource: Apps.icon(Trash.full ? "user-trash-full" : "user-trash")
                 label: "Bin"
                 baseSize: dock.size
+                rowLeft: dock.baseLeft
                 magnify: dock.magnify
                 maxScale: dock.maxScale
                 mouseX: dock.baseMouse

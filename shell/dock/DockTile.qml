@@ -21,6 +21,7 @@ Item {
     property real maxScale: 1.6
     property real mouseX: -1000          // pointer, in the un-magnified row's coordinates
     property real slot: 0                // this tile's centre in the un-magnified row
+    property real rowLeft: 0             // where the un-magnified row starts, in window coordinates
     property real amount: 0              // 0..1: magnification eases in/out as the pointer enters/leaves
     // drag-to-reorder (driven by the Dock)
     property bool draggable: false
@@ -209,14 +210,19 @@ Item {
         onClicked: ev => {
             if (dragging) { dragging = false; return }
             if (ev.button === Qt.RightButton) {
-                const p = tile.mapToItem(null, tile.width / 2 - 30, tile.height - tile.sz - 16)
-                tile.context(p.x, p.y)
+                tile.openContext()
             } else tile.activated(tile)
         }
         onPressAndHold: ev => {
             if (dragging) return
-            const p = tile.mapToItem(null, tile.width / 2 - 30, tile.height - tile.sz - 16)
-            tile.context(p.x, p.y)
+            tile.openContext()
         }
+    }
+
+    // the menu hangs above the icon at its resting (un-magnified) place: magnification eases away
+    // as soon as the menu opens, and the menu must not be left floating where the big icon was
+    function openContext() {
+        const bottom = tile.mapToItem(null, 0, tile.height).y
+        tile.context(tile.rowLeft + tile.slot - 30, bottom - tile.baseSize - 16)
     }
 }

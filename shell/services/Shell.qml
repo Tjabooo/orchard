@@ -125,9 +125,16 @@ Singleton {
     }
     function switcherCommit() {
         if (!switcherOpen) return
+        switcherPick = switcherApps[switcherIndex] || ""
         switcherOpen = false
-        const cls = switcherApps[switcherIndex]
-        if (cls) Wm.activateApp(cls)
+        // the switcher holds the keyboard while open; when it closes Hyprland hands focus back to
+        // the window that had it, so activate the pick only after the overlay is gone
+        if (switcherPick) switcherActivate.restart()
+    }
+    property string switcherPick: ""
+    property Timer switcherActivate: Timer {
+        interval: 40
+        onTriggered: if (root.switcherPick) Wm.activateApp(root.switcherPick)
     }
 
     // ---- volume / brightness HUD -----------------------------------------------------------
