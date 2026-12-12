@@ -32,6 +32,28 @@ Singleton {
     readonly property string volumeIcon: muted || volume <= 0.001 ? "speaker.slash"
         : volume < 0.34 ? "speaker.1" : volume < 0.67 ? "speaker.2" : "speaker.3"
 
+    // ---- microphone mute (menu-bar button) -------------------------------------------------
+    property bool micMuted: false
+    function micCmd(custom, fallback) { return custom ? ["sh", "-c", custom] : fallback }
+    Process {
+        id: micGet
+        command: root.micCmd(Settings.s.micStatusCmd, ["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"])
+        running: true
+        stdout: StdioCollector { onStreamFinished: root.micMuted = /mute/i.test(text) }
+    }
+    function refreshMic() { if (!micGet.running) micGet.running = true; else micAgain.restart() }
+    function toggleMic() {
+        Quickshell.execDetached(micCmd(Settings.s.micToggleCmd, ["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"]))
+        micAgain.restart()
+    }
+    Timer { id: micAgain; interval: 180; onTriggered: root.refreshMic() }
+    // PipeWire tells us when a source/sink changes (mute included); no polling
+    Process {
+        command: ["pactl", "subscribe"]
+        running: Settings.s.showMic
+        stdout: SplitParser { onRead: line => { if (/on (source|sink) #/.test(line)) micAgain.restart() } }
+    }
+
     // ---- display brightness (brightnessctl) -------------------------------------------------
     property real brightness: 1
     property bool hasBacklight: false

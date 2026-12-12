@@ -178,6 +178,27 @@ PanelWindow {
                 }
             }
 
+            // mic mute: click toggles; red slash while muted
+            Item {
+                visible: Settings.s.showMic
+                implicitWidth: 16 + 14
+                implicitHeight: Theme.barHeight
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: parent.width; height: Theme.barHeight - 3; radius: height / 2
+                    color: Theme.barHighlight
+                    opacity: micMouse.pressed ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: 90 } }
+                }
+                Glyph {
+                    anchors.centerIn: parent
+                    name: Sys.micMuted ? "mic.slash" : "mic"
+                    size: 15
+                    color: Sys.micMuted ? "#ff453a" : bar.fg
+                }
+                MouseArea { id: micMouse; anchors.fill: parent; onClicked: Sys.toggleMic() }
+            }
+
             BarButton {
                 visible: Settings.s.showSound
                 popupId: "sound"

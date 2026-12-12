@@ -51,6 +51,11 @@ Singleton {
             property bool showWifi: true
             property bool showBluetooth: false
             property bool showSound: false
+            property bool showMic: true
+            // mic button in the menu bar: empty = mute the default input with wpctl; set these to
+            // use your own mic tool (status output containing "mute" = muted)
+            property string micStatusCmd: ""
+            property string micToggleCmd: ""
             property bool showInput: true
             property bool showNowPlaying: false
             // Dock
