@@ -93,7 +93,9 @@ build_plugins() { # hyprbars from hyprwm/hyprland-plugins, at the commit pinned 
     local src="${XDG_CACHE_HOME:-$HOME/.cache}/orchard/hyprland-plugins"
     local out="${XDG_DATA_HOME:-$HOME/.local/share}/orchard/plugins"
     local commit pin
-    commit="$(hyprctl version -j | python3 -c 'import json,sys; print(json.load(sys.stdin)["commit"])')"
+    # the installed Hyprland (its headers are what we build against), not necessarily the running one
+    commit="$(Hyprland --version 2>/dev/null | sed -nE 's/.* at commit ([0-9a-f]+).*/\1/p' | head -1)"
+    [[ -n "$commit" ]] || { echo "orchard: can't read the Hyprland version" >&2; return 1; }
     if [[ -d "$src/.git" ]]; then git -C "$src" fetch -q origin; else git clone -q https://github.com/hyprwm/hyprland-plugins "$src"; fi
     git -C "$src" checkout -q origin/HEAD -- hyprpm.toml 2>/dev/null || git -C "$src" checkout -q FETCH_HEAD -- hyprpm.toml 2>/dev/null || true
     pin="$(grep -F "\"$commit\"" "$src/hyprpm.toml" | head -1 | sed -E 's/.*", "([0-9a-f]+)".*/\1/')"
