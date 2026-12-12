@@ -216,10 +216,49 @@ end
 -- orchard-snap (plugins/orchard-snap, built by `orchard build-plugins`): Mac window edges (resize
 -- from the side you grab, title bar included), X11 title-bar drags (Steam), dragged windows stop
 -- at the menu bar, and letting go at the very top of a screen calls this to fill it (Windows'
--- drag-to-top). Dragging a filled window away un-fills it and keeps the grab point.
+-- drag-to-top; the window.fullscreen hook below turns it into a plain screen-filling window).
 function orchard_snap_top(addr)
     hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "set", window = "address:" .. addr }))
 end
+-- Zoom, the Mac way: a "maximised" window is just a floating window filling the free area.
+-- Hyprland's own maximised state is a fullscreen mode, and every other floating window draws
+-- above a fullscreen one, so clicking or ⌥Tab-ing to it could never bring it forward. Every
+-- maximise (title-bar double-click, drag to the top, Window ▸ Zoom, apps asking for it
+-- themselves) is turned into exactly that geometry right away; maximising a filled window
+-- again puts it back where it was.
+local zoomed = {}                        -- address → { before = {x,y,w,h}, fill = {x,y,w,h} }
+local function geo(w) return { w.at.x, w.at.y, w.size.x, w.size.y } end
+local function same(a, b)
+    for i = 1, 4 do if math.abs(a[i] - b[i]) > 3 then return false end end
+    return true
+end
+local function place(w, g)
+    hl.dispatch(hl.dsp.window.resize({ x = g[3], y = g[4], window = w }))
+    hl.dispatch(hl.dsp.window.move({ x = g[1], y = g[2], window = w }))
+end
+function orchard_unmaximize(addr)
+    local w = hl.get_window("address:" .. addr)
+    if not w or not w.floating or (w.fullscreen or 0) ~= 1 then return end
+    local fill = geo(w)                  -- Hyprland's maximised box = exactly the free area
+    hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset", window = w }))
+    w = hl.get_window("address:" .. addr)
+    if not w then return end
+    local back, z = geo(w), zoomed[w.address]   -- un-maximising restores the size from before
+    if z and same(back, z.fill) then
+        zoomed[w.address] = nil
+        place(w, z.before)
+    else
+        zoomed[w.address] = { before = back, fill = fill }
+        place(w, fill)
+    end
+end
+hl.on("window.fullscreen", function(w)
+    if not w or (w.fullscreen or 0) ~= 1 then return end
+    local addr = w.address                -- a tick later: the maximised box is laid out by then
+    hl.timer(function() orchard_unmaximize(addr) end, { timeout = 1, type = "oneshot" })
+end)
+hl.on("window.destroy", function(w) if w then zoomed[w.address] = nil end end)
+
 -- once at map, once a tick later: the client's first commit can still carry its own size
 hl.on("window.open", function(w)
     fit_new(w)
@@ -263,7 +302,7 @@ if exists(PLUGIN_DIR .. "hyprbars.so") and pcall(hl.plugin.load, PLUGIN_DIR .. "
         bar_precedence_over_border = true,
         icon_on_hover              = true,
         inactive_button_color      = dark and "rgb(4b4b4d)" or "rgb(d1d1d1)",
-        on_double_click            = [[hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximized" })']],
+        on_double_click            = [[hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximized" })']],   -- becomes a Mac zoom (window.fullscreen hook)
     } } })
     -- traffic lights, left to right: close · minimise · full screen
     local function button(color, icon, action)
