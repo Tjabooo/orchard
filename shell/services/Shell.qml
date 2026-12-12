@@ -49,11 +49,24 @@ Singleton {
         const dock = docks[screen]
         if (!dock || !dock.minTarget) return false
         const sm = Hyprland.monitors.values.find(m => m.name === screen) || mon
-        const t = dock.minTarget()
+        const t = dock.minTarget(c.address, restore)
         minFx = { screen: screen, address: c.address, x: c.at[0] - sm.x, y: c.at[1] - sm.y,
                   w: c.size[0], h: c.size[1], tx: t.x, ty: t.y, tw: t.w, restore: restore, swap: swap }
         return true
     }
+
+    // still frames of minimised windows (grabbed by MinimizeFx on the way in): the Dock shows
+    // them as the window's tile and restore plays the genie backwards from them, since a window
+    // parked on the special workspace isn't rendered and can't be captured
+    property var minShots: ({})          // address → ItemGrabResult (keeps the image alive)
+    property int minShotsRev: 0
+    function minShot(addr) { minShotsRev; const r = minShots[addr]; return r ? String(r.url) : "" }
+    function setMinShot(addr, res) { minShots[addr] = res; minShotsRev++ }
+    function dropMinShot(addr) { if (minShots[addr]) { delete minShots[addr]; minShotsRev++ } }
+
+    // Dock icon being dragged, drawn by MinimizeFx above everything:
+    // { screen, icon, size, x, y (icon centre, screen coords), mode: drag|settle|poof|fade, out }
+    property var dockDrag: null
 
     // ---- full-screen overlays ----------------------------------------------------------------
     property bool spotlightOpen: false
