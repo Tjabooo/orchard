@@ -27,28 +27,28 @@ cursor, fonts and the lock screen. Your own Hyprland config stays where it is. A
 **Dock** with pinned and running apps, minimised windows, Downloads stack and Bin, running
 indicators, magnification, auto-hide, right-click menus (Options, Show in Finder, Keep in Dock, Quit).
 
-**Spotlight** (⌘Space): apps, files, calculator, System Settings panes, actions (lock, sleep,
+**Spotlight** (Super+S): apps, files, calculator, System Settings panes, actions (lock, sleep,
 screenshot, …), clipboard history, emoji and web search, with the mode buttons on the right.
 
 **Control Centre** (Wi-Fi, Bluetooth, Low Power, Now Playing, Focus, display brightness,
 sound output) and **Notification Centre** with grouped notifications, banners and a calendar.
 
-**Mission Control** (⌘↑, F3, four-finger swipe up) with live window previews and the Spaces bar:
-click to switch, + to add, drag a window onto a Space to move it. **App Exposé** (⌘↓).
+**Mission Control** (Super+Tab, F3, four-finger swipe up) with live window previews and the Spaces bar:
+click to switch, + to add, drag a window onto a Space to move it. **App Exposé** (four fingers down).
 
-**Apps** (F4, ⇧⌘A, pinch): the Tahoe app grid with search, category pills and pages.
+**Apps** (F4, pinch): the Tahoe app grid with search, category pills and pages.
 
-**App Switcher** (⌘Tab), **Force Quit** (⌥⌘⎋), the alert sheets for Restart / Shut
-Down / Log Out with their 60-second countdown, the **screenshot toolbar** (⇧⌘5) and the floating
-thumbnail after ⇧⌘3 / ⇧⌘4.
+**App Switcher** (Alt+Tab), **Force Quit** (Ctrl+Shift+Esc), the alert sheets for Restart / Shut
+Down / Log Out with their 60-second countdown, the **screenshot toolbar** (Super+Shift+S) and the floating
+thumbnail after a screenshot.
 
 **System Settings** as a real window with the Tahoe sidebar: Wi-Fi, Bluetooth, Network, Battery,
 General, Appearance (Light / Dark / Auto, theme colour), Control Centre, Desktop & Dock, Displays,
 Wallpaper, Notifications, Sound, Focus, Lock Screen, Keyboard and Trackpad. Changes apply live.
 **About This Mac** shows your hardware the way a Mac does.
 
-**Windows behave like a Mac's:** new windows float and open centred, ⌘-drag moves them, ⌥⌘ arrows
-tile them, ⌘H hides an app, ⌘M minimises to the Dock, ⌘Q quits the whole app. Traffic lights come
+**Windows behave like a Mac's:** new windows float and open centred, Super-drag moves them, Super+arrows
+snap them, Super+↓ minimises to the Dock. Traffic lights come
 from GTK's client-side decorations.
 
 **Lock screen** in the Tahoe style (hyprlock) with idle dimming, lock and display sleep (hypridle).
@@ -90,7 +90,7 @@ to your default sans-serif.
 
 ```sh
 rice switch orchard     # go to macOS
-rice switch --previous  # back to your own desktop (also ⌃⌥⌘R, or Apple menu → Switch to …)
+rice switch --previous  # back to your own desktop (also Ctrl+Alt+Super+R, or Apple menu → Switch to …)
 rice toggle             # flip between the two
 rice                    # which one is active
 rice list
@@ -100,25 +100,25 @@ Switching keeps your windows open. Tiled windows float on the way in and tile ag
 
 ### Keys
 
-⌘ is the Super key, ⌥ Alt, ⌃ Ctrl. ⌘ only drives the desktop: Ctrl and Alt are never remapped,
-so apps keep their normal Linux shortcuts (Ctrl+C copies, Ctrl+Shift+C in terminals, Alt+← goes back).
+The usual Windows / Linux keys, not macOS's ⌘. Ctrl and Alt are never remapped, so apps keep their
+normal shortcuts (Ctrl+C copies, Ctrl+Shift+C in terminals, Alt+← goes back).
 
 | Keys | Does |
 | --- | --- |
-| ⌘Space | Spotlight (⌃1…4 switch its modes) |
-| ⌃⌘Space | Emoji & Symbols |
-| ⌘T | new terminal window |
-| ⌘Tab / ⌘⇧Tab · ⌘` | App Switcher · next window |
-| ⌘Q · ⌘W · ⌘H · ⌥⌘H · ⌘M | quit app · close window · hide · hide others · minimise |
-| ⌘F or ⌃⌘F | full screen |
-| ⌥⌘← ⌥⌘→ ⌥⌘↑ ⌥⌘↓ · ⌥⌘F · ⌥⌘C · ⌥⌘R | tile left / right / top / bottom · fill · centre · restore |
-| ⌘↑ or F3 · ⌘↓ | Mission Control · App Exposé |
-| F4 or ⇧⌘A | Apps |
-| ⌘← ⌘→ · ⌘1…9 · ⌥⌘1…9 | previous / next Space · Space n · move the window to Space n |
-| ⇧⌘3 · ⇧⌘4 · ⇧⌘5 | screenshot screen · area · toolbar (add ⌃ to copy instead) |
-| ⌥⌘⎋ | Force Quit |
-| ⌘L or ⌃⌘Q · ⇧⌘Q | lock · log out |
-| ⌃⌥⌘R | back to your own desktop |
+| Alt+Tab / Alt+Shift+Tab | App Switcher |
+| Alt+F4 | close window |
+| Super+S | Spotlight (Ctrl+1…4 switch its modes) |
+| Super+. | Emoji & Symbols |
+| Super+E · Ctrl+Alt+T | Finder · terminal |
+| Super+← · Super+→ · Super+↑ · Super+↓ | snap left / right · fill · minimise |
+| Super+Tab or F3 | Mission Control |
+| F4 | Apps |
+| Ctrl+Super+← / → · Super+1…9 · Super+Shift+1…9 | previous / next Space · Space n · move window to Space n |
+| Print · Super+Print · Super+Shift+S | screenshot area · screen · toolbar (Ctrl+Print copies an area) |
+| Super+Space | next keyboard layout |
+| Ctrl+Shift+Esc | Force Quit |
+| Super+L · Ctrl+Alt+Del | lock · log out |
+| Ctrl+Alt+Super+R | back to your own desktop |
 
 Trackpad: three fingers sideways switch Spaces, four up opens Mission Control, four down App
 Exposé, pinch opens Apps.
@@ -143,7 +143,8 @@ dolphin, and kitty / ghostty / alacritty / foot) and the screenshot folder are i
   loads, Hyprland uses that rice's config and your file stops there; if anything fails it falls
   through to your config, so a broken rice can't leave you without a desktop.
 - Switching snapshots your GTK settings, gsettings and cursor, masks the units in `replace_units`
-  for the current boot only (`systemctl --user mask --runtime`), reloads Hyprland and starts the
+  for the current boot only (a `/dev/null` link in `$XDG_RUNTIME_DIR/systemd/user.control`, which
+  also beats units in `~/.config/systemd/user`), reloads Hyprland and starts the
   rice's systemd target. Your desktop's other services (clipboard, polkit agent, VPN, …) keep
   running. Switching back restores the snapshot and unmasks.
 - **The shell** (`shell/`) is one Quickshell config: layer-shell surfaces for the bar, Dock, popovers

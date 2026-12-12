@@ -8,7 +8,7 @@
 #   orchard lock                               macOS lock screen (hyprlock)
 #   orchard screenshot screen|region|window [--clipboard]
 #   orchard sound <name>                       UI sound (screenshot, trash, volume, alert, login)
-#   orchard quit-app                           ⌘Q: close every window of the frontmost app
+#   orchard quit-app                           close every window of the frontmost app
 #   orchard osd volume|brightness              show the HUD
 #   orchard appearance light|dark              apply Light/Dark to GTK, Qt, icons, Hyprland, kitty
 set -euo pipefail

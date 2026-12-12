@@ -6,7 +6,7 @@ import qs.config
 import qs.services
 import qs.widgets
 
-// ⌘Tab: big icons on glass, the selected one on a grey tile with its name underneath.
+// Alt+Tab: big icons on glass, the selected one on a grey tile with its name underneath.
 PanelWindow {
     id: win
     required property ShellScreen modelData

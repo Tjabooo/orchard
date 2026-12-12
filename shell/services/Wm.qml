@@ -16,7 +16,7 @@ Singleton {
     property string activeAddress: ""
     readonly property var activeClient: clients.find(c => c.address === activeAddress) ?? null
     readonly property string activeClass: activeClient ? activeClient["class"] : ""
-    // Hidden (⌘H) and minimised (⌘M) windows live on these special workspaces.
+    // Hidden and minimised windows live on these special workspaces.
     readonly property string hiddenWs: "special:orchard-hidden"
     readonly property string minimizedWs: "special:orchard-minimized"
     property int focusedWorkspace: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1

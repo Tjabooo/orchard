@@ -14,7 +14,7 @@
 # How it works: your hyprland.lua starts with a guarded line that asks ~/.local/share/rice/
 # hook.lua whether another rice is active; if so that rice's config loads instead and your
 # file stops there. Switching writes the choice, saves your GTK/gsettings look, masks the
-# visual units your desktop would start (runtime masks: gone after a reboot), reloads
+# visual units your desktop would start (masks gone after a reboot), reloads
 # Hyprland and starts the rice's own session target. Switching back restores all of it.
 # Config: ~/.config/rice/rice.conf
 set -euo pipefail
@@ -99,17 +99,29 @@ apply_rice_look() { # name
 }
 
 # ---- units ------------------------------------------------------------------------------------
+# Masks go in $XDG_RUNTIME_DIR/systemd/user.control: `systemctl mask --runtime` writes to
+# $XDG_RUNTIME_DIR/systemd/user, which loses to units in ~/.config/systemd/user, so those would
+# still start (with the rice's session target). user.control outranks every unit directory and is
+# still gone after a reboot.
+mask_dir() { echo "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/systemd/user.control"; }
 mask_default() {
     [[ -n "$replace_units" ]] || return 0
-    # shellcheck disable=SC2086
-    systemctl --user mask --runtime $replace_units >/dev/null 2>&1 || true
+    local dir u; dir="$(mask_dir)"
+    mkdir -p "$dir"
+    for u in $replace_units; do ln -sfn /dev/null "$dir/$u"; done
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
     # shellcheck disable=SC2086
     systemctl --user stop $replace_units >/dev/null 2>&1 || true
 }
 unmask_default() {
     [[ -n "$replace_units" ]] || return 0
+    local dir u; dir="$(mask_dir)"
+    for u in $replace_units; do
+        if [[ "$(readlink "$dir/$u" 2>/dev/null)" == /dev/null ]]; then rm -f "$dir/$u"; fi
+    done
     # shellcheck disable=SC2086
-    systemctl --user unmask --runtime $replace_units >/dev/null 2>&1 || true
+    systemctl --user unmask --runtime $replace_units >/dev/null 2>&1 || true   # masks from older versions
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
 }
 
 session_start() { # name: Hyprland just started with this rice active

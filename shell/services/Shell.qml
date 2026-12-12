@@ -42,7 +42,7 @@ Singleton {
     property string spotlightQuery: ""
     property bool launchpadOpen: false
     property bool missionOpen: false
-    property string exposeApp: ""        // ⌘↓ App Exposé: Mission Control for one app
+    property string exposeApp: ""        // App Exposé: Mission Control for one app
     property bool switcherOpen: false
     property bool forceQuitOpen: false
     property bool screenshotBarOpen: false
@@ -64,7 +64,7 @@ Singleton {
     function openSettings(pane) { closePopup(); if (pane) settingsPane = pane; settingsOpen = true }
     function confirm(kind) { closeAll(); dialog = kind }
 
-    // ---- ⌘Tab app switcher -------------------------------------------------------------------
+    // ---- Alt+Tab app switcher------------------------------------------------------------------
     property int switcherIndex: 0
     property var switcherApps: []
     function switcherStep(d) {

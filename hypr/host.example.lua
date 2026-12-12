@@ -9,7 +9,7 @@ return {
     -- merged into hl.config({ input = … }); touchpad = { … } merges too
     input = {
         kb_layout  = "us",
-        kb_options = "grp:ctrl_space_toggle",
+        kb_options = "grp:win_space_toggle",   -- Super+Space switches layout
         -- sensitivity = 0,
         -- touchpad = { natural_scroll = false },
     },

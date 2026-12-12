@@ -171,7 +171,7 @@ PanelWindow {
         }
         Text {
             x: 20; y: 366
-            text: "You can open this window by pressing ⌥⌘⎋."
+            text: "You can open this window by pressing Ctrl+Shift+Esc."
             font.family: Theme.font; font.pixelSize: 11; color: Theme.textSecondary
         }
         Rectangle {

@@ -5,8 +5,8 @@
 -- active rice. Machine-specific bits (monitors, input devices, extra binds) live in
 -- ~/.config/orchard/host.lua, so this file stays the same on every machine.
 --
--- Keys: SUPER (⌘) drives the desktop; Ctrl and Alt are never remapped, so apps keep their
--- normal Linux shortcuts. Glyphs: ⌘ Super, ⌥ Alt, ⌃ Ctrl.
+-- Keys: the usual Windows / Linux ones (Alt+Tab, Alt+F4, Super+L …), not macOS's ⌘.
+-- Ctrl and Alt are never remapped, so apps keep their normal shortcuts. Glyphs: ⊞ Super, ⌥ Alt, ⌃ Ctrl.
 
 local HOME   = os.getenv("HOME")
 local SELF   = debug.getinfo(1, "S").source:sub(2)
@@ -32,7 +32,7 @@ end
 
 local input = {
     kb_layout    = "us",
-    kb_options   = "grp:ctrl_space_toggle",   -- ⌃Space switches input source, like macOS
+    kb_options   = "grp:win_space_toggle",    -- Super+Space switches keyboard layout, like Windows
     follow_mouse = 2,                         -- focus follows clicks, not the pointer (macOS)
     float_switch_override_focus = 0,
     touchpad = {
@@ -214,58 +214,42 @@ local function global(name) return hl.dsp.global("orchard:" .. name) end
 local function sh(cmd) return hl.dsp.exec_cmd(cmd) end
 
 -- Apps keep their own Ctrl / Alt shortcuts: orchard never remaps them (Ctrl+C copies, Alt+←
--- goes back, Ctrl+1 picks a browser tab). SUPER (shown as ⌘) only drives the desktop.
+-- goes back). The desktop uses the usual Windows / Linux keys (Alt+Tab, Alt+F4, Super+L …).
 
 -- apps & windows
-hl.bind("SUPER + T",            sh(BIN .. "orchard-term"))               -- ⌘T new terminal window
-hl.bind("SUPER + Q",            sh(orch .. "quit-app"))                  -- ⌘Q quit app
-hl.bind("SUPER + W",            hl.dsp.window.close())                   -- ⌘W close window
-hl.bind("SUPER + SHIFT + W",    hl.dsp.window.close())                   -- ⇧⌘W close window
-hl.bind("SUPER + H",            global("hideApp"))                       -- ⌘H hide
-hl.bind("SUPER + ALT + H",      global("hideOthers"))                    -- ⌥⌘H hide others
-hl.bind("SUPER + M",            global("minimize"))                      -- ⌘M minimise
-hl.bind("SUPER + F",            hl.dsp.window.fullscreen())              -- ⌘F full screen
-hl.bind("SUPER + CTRL + F",     hl.dsp.window.fullscreen())              -- ⌃⌘F full screen
-hl.bind("SUPER + grave",        hl.dsp.window.cycle_next())              -- ⌘` next window
-hl.bind("SUPER + tab",          global("switcherNext"))                  -- ⌘⇥ app switcher
-hl.bind("SUPER + SHIFT + tab",  global("switcherPrev"))
-hl.bind("SUPER + Super_L",      global("switcherCommit"), { release = true })
-hl.bind("SUPER + escape",       global("switcherCancel"))
-hl.bind("SUPER + ALT + escape", global("forceQuit"))                     -- ⌥⌘⎋ Force Quit
-hl.bind("SUPER + L",            sh(orch .. "lock"))                      -- ⌘L lock
-hl.bind("SUPER + CTRL + Q",     sh(orch .. "lock"))                      -- ⌃⌘Q lock
-hl.bind("SUPER + SHIFT + Q",    global("logout"))                        -- ⇧⌘Q log out…
-hl.bind("SUPER + ALT + D",      global("toggleDock"))                    -- ⌥⌘D dock hiding
-hl.bind("SUPER + space",        global("spotlight"))                     -- ⌘Space Spotlight
-hl.bind("SUPER + ALT + space",  sh("xdg-open " .. HOME))                 -- ⌥⌘Space Finder
-hl.bind("SUPER + CTRL + space", global("emoji"))                         -- ⌃⌘Space emoji
-hl.bind("SUPER + SHIFT + A",    global("launchpad"))
-hl.bind("SUPER + mouse:272",    hl.dsp.window.drag(),   { mouse = true })  -- ⌘-drag moves
+hl.bind("ALT + tab",            global("switcherNext"))                  -- Alt+Tab app switcher
+hl.bind("ALT + SHIFT + tab",    global("switcherPrev"))
+hl.bind("ALT + Alt_L",          global("switcherCommit"), { release = true })
+hl.bind("ALT + escape",         global("switcherCancel"))
+hl.bind("ALT + F4",             hl.dsp.window.close())                   -- Alt+F4 close window
+hl.bind("CTRL + SHIFT + escape", global("forceQuit"))                    -- Ctrl+Shift+Esc Force Quit
+hl.bind("CTRL + ALT + Delete",  global("logout"))                        -- Ctrl+Alt+Del log out…
+hl.bind("SUPER + L",            sh(orch .. "lock"))                      -- Super+L lock
+hl.bind("SUPER + S",            global("spotlight"))                     -- Super+S Spotlight (search)
+hl.bind("SUPER + E",            sh("xdg-open " .. HOME))                 -- Super+E Finder
+hl.bind("SUPER + period",       global("emoji"))                         -- Super+. emoji
+hl.bind("CTRL + ALT + T",       sh(BIN .. "orchard-term"))               -- Ctrl+Alt+T terminal
+hl.bind("SUPER + mouse:272",    hl.dsp.window.drag(),   { mouse = true })  -- Super-drag moves
 hl.bind("SUPER + mouse:273",    hl.dsp.window.resize(), { mouse = true })
-hl.bind("ALT + SUPER + mouse:272", hl.dsp.window.resize(), { mouse = true })
 
--- window tiling (Tahoe's ⌃🌐 arrows, on ⌥⌘ so Ctrl+Alt stays the app's)
+-- window snapping (Windows: Super+arrows)
 local function place(x, y, w, h) return sh(orch .. "place active " .. x .. " " .. y .. " " .. w .. " " .. h) end
-hl.bind("SUPER + ALT + left",   place(0, 0, 0.5, 1))
-hl.bind("SUPER + ALT + right",  place(0.5, 0, 0.5, 1))
-hl.bind("SUPER + ALT + up",     place(0, 0, 1, 0.5))
-hl.bind("SUPER + ALT + down",   place(0, 0.5, 1, 0.5))
-hl.bind("SUPER + ALT + F",      place(0, 0, 1, 1))
-hl.bind("SUPER + ALT + C",      place(0.15, 0.1, 0.7, 0.8))
-hl.bind("SUPER + ALT + R",      place(-1, -1, -1, -1))
+hl.bind("SUPER + left",         place(0, 0, 0.5, 1))                     -- Super+← left half
+hl.bind("SUPER + right",        place(0.5, 0, 0.5, 1))                   -- Super+→ right half
+hl.bind("SUPER + up",           place(0, 0, 1, 1))                       -- Super+↑ fill
+hl.bind("SUPER + down",         global("minimize"))                      -- Super+↓ minimise
 
--- Spaces & Mission Control
-hl.bind("SUPER + up",           global("mission"))                       -- ⌘↑ Mission Control
+-- Spaces & Mission Control (Windows: Super+Tab Task View, Ctrl+Super+arrows desktops)
+hl.bind("SUPER + tab",          global("mission"))                       -- Super+Tab Mission Control
 hl.bind("F3",                   global("mission"))
 hl.bind("XF86LaunchA",          global("mission"))
 hl.bind("F4",                   global("launchpad"))
 hl.bind("XF86LaunchB",          global("launchpad"))
-hl.bind("SUPER + down",         global("appExpose"))                     -- ⌘↓ App Exposé
-hl.bind("SUPER + left",         hl.dsp.focus({ workspace = "m-1" }))     -- ⌘← previous Space
-hl.bind("SUPER + right",        hl.dsp.focus({ workspace = "m+1" }))     -- ⌘→ next Space
+hl.bind("CTRL + SUPER + left",  hl.dsp.focus({ workspace = "m-1" }))     -- previous Space
+hl.bind("CTRL + SUPER + right", hl.dsp.focus({ workspace = "m+1" }))     -- next Space
 for i = 1, 9 do
-    hl.bind("SUPER + " .. i,       hl.dsp.focus({ workspace = i }))      -- ⌘1…9 Space N
-    hl.bind("SUPER + ALT + " .. i, hl.dsp.window.move({ workspace = i })) -- ⌥⌘1…9 move window there
+    hl.bind("SUPER + " .. i,         hl.dsp.focus({ workspace = i }))    -- Super+1…9 Space N
+    hl.bind("SUPER + SHIFT + " .. i, hl.dsp.window.move({ workspace = i }))
 end
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 hl.gesture({ fingers = 4, direction = "horizontal", action = "workspace" })
@@ -273,13 +257,11 @@ hl.gesture({ fingers = 4, direction = "up",   action = function() hl.dispatch(gl
 hl.gesture({ fingers = 4, direction = "down", action = function() hl.dispatch(global("appExpose")) end })
 hl.gesture({ fingers = 4, direction = "pinch", action = function() hl.dispatch(global("launchpad")) end })
 
--- screenshots: ⇧⌘3 screen, ⇧⌘4 selection, ⇧⌘5 toolbar; add ⌃ for the clipboard
-hl.bind("SUPER + SHIFT + 3",        sh(orch .. "screenshot screen"))
-hl.bind("SUPER + SHIFT + 4",        sh(orch .. "screenshot region"))
-hl.bind("SUPER + SHIFT + 5",        global("screenshotBar"))
-hl.bind("SUPER + CTRL + SHIFT + 3", sh(orch .. "screenshot screen --clipboard"))
-hl.bind("SUPER + CTRL + SHIFT + 4", sh(orch .. "screenshot region --clipboard"))
+-- screenshots: Print selection, Super+Print whole screen, Super+Shift+S toolbar (like Windows)
 hl.bind("Print",                    sh(orch .. "screenshot region"))
+hl.bind("SUPER + Print",            sh(orch .. "screenshot screen"))
+hl.bind("SUPER + SHIFT + S",        global("screenshotBar"))
+hl.bind("CTRL + Print",             sh(orch .. "screenshot region --clipboard"))
 
 -- media keys with the Tahoe HUD (16 steps, like a Mac)
 local vol = "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ "

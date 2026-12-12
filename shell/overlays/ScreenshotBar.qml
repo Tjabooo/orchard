@@ -6,7 +6,7 @@ import qs.config
 import qs.services
 import qs.widgets
 
-// ⇧⌘5: the screenshot toolbar at the bottom of the screen.
+// Super+Shift+S: the screenshot toolbar at the bottom of the screen.
 PanelWindow {
     id: win
     required property ShellScreen modelData

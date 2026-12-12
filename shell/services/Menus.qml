@@ -23,7 +23,7 @@ Singleton {
     readonly property bool isFirefox: /firefox|librewolf|zen|floorp/.test(app.toLowerCase())
 
     // sc() sends a shortcut to the app; its menu label is generated from what it really sends
-    // (orchard doesn't remap ⌘ to Ctrl, so "Copy" reads ⌃C, the key you press yourself).
+    // (orchard doesn't remap Ctrl, so "Copy" reads ⌃C, the key you press yourself).
     function sc(mods, key) {
         const f = () => Wm.shortcut(mods, key)
         f.keyLabel = keyLabel(mods, key)
@@ -35,7 +35,7 @@ Singleton {
     function keyLabel(mods, key) {
         const m = mods.split(" ")
         return (m.includes("CTRL") ? "⌃" : "") + (m.includes("ALT") ? "⌥" : "") + (m.includes("SHIFT") ? "⇧" : "")
-             + (m.includes("SUPER") ? "⌘" : "") + (keyNames[key] || key.toUpperCase())
+             + (m.includes("SUPER") ? "⊞" : "") + (keyNames[key] || key.toUpperCase())
     }
     function withRealKeys(items) {
         for (const it of items) {
@@ -57,14 +57,14 @@ Singleton {
         sep(),
         { text: "Recent Items", submenu: recentItems() },
         sep(),
-        { text: "Force Quit…", key: "⌥⌘⎋", action: () => Shell.forceQuitOpen = true },
+        { text: "Force Quit…", key: "⌃⇧⎋", action: () => Shell.forceQuitOpen = true },
         sep(),
         { text: "Sleep", action: () => Shell.power("sleep") },
         { text: "Restart…", action: () => Shell.confirm("restart") },
         { text: "Shut Down…", action: () => Shell.confirm("shutdown") },
         sep(),
-        { text: "Lock Screen", key: "⌃⌘Q", action: () => Shell.power("lock") },
-        { text: "Log Out " + Settings.fullName + "…", key: "⇧⌘Q", action: () => Shell.confirm("logout") },
+        { text: "Lock Screen", key: "⊞L", action: () => Shell.power("lock") },
+        { text: "Log Out " + Settings.fullName + "…", key: "⌃⌥⌦", action: () => Shell.confirm("logout") },
         sep(),
         { text: "Switch to " + Shell.otherRiceLabel + "…", enabled: Shell.otherRice !== "", action: () => Shell.confirm("switch") }
     ]
@@ -92,11 +92,11 @@ Singleton {
             sep(),
             { text: "Services", submenu: [{ text: "No Services Apply", enabled: false }, sep(), { text: "Services Settings…", action: () => Shell.openSettings("keyboard") }] },
             sep(),
-            { text: "Hide " + n, key: "⌘H", enabled: !!app, action: () => Wm.hideApp(app) },
-            { text: "Hide Others", key: "⌥⌘H", action: () => Wm.hideOthers(app) },
+            { text: "Hide " + n, enabled: !!app, action: () => Wm.hideApp(app) },
+            { text: "Hide Others", action: () => Wm.hideOthers(app) },
             { text: "Show All", action: () => Wm.showAll() },
             sep(),
-            { text: "Quit " + n, key: "⌘Q", enabled: !!app, action: () => Wm.quitApp(app) }
+            { text: "Quit " + n, enabled: !!app, action: () => Wm.quitApp(app) }
         ]
     }
 
@@ -126,24 +126,24 @@ Singleton {
             sep(),
             { text: "AutoFill", submenu: [{ text: "Passwords…", enabled: false }, { text: "Contact…", enabled: false }] },
             { text: "Start Dictation…", enabled: false },
-            { text: "Emoji & Symbols", key: "⌃⌘Space", action: () => Shell.openSpotlight("emoji") }
+            { text: "Emoji & Symbols", key: "⊞.", action: () => Shell.openSpotlight("emoji") }
         ]
     }
 
     function windowMenu() {
         const wins = app ? Wm.windowsOf(app) : []
         const m = [
-            { text: "Minimise", key: "⌘M", enabled: !!app, action: () => Wm.minimize() },
+            { text: "Minimise", key: "⊞↓", enabled: !!app, action: () => Wm.minimize() },
             { text: "Zoom", enabled: !!app, action: () => Wm.toggleZoom() },
             sep(),
-            { text: "Fill", key: "⌥⌘F", enabled: !!app, action: () => Wm.place(0, 0, 1, 1) },
-            { text: "Centre", key: "⌥⌘C", enabled: !!app, action: () => Wm.place(0.15, 0.1, 0.7, 0.8) },
+            { text: "Fill", key: "⊞↑", enabled: !!app, action: () => Wm.place(0, 0, 1, 1) },
+            { text: "Centre", enabled: !!app, action: () => Wm.place(0.15, 0.1, 0.7, 0.8) },
             { text: "Move & Resize", enabled: !!app, submenu: [
                 { header: true, text: "Halves" },
-                { text: "Left", key: "⌥⌘←", action: () => Wm.place(0, 0, 0.5, 1) },
-                { text: "Right", key: "⌥⌘→", action: () => Wm.place(0.5, 0, 0.5, 1) },
-                { text: "Top", key: "⌥⌘↑", action: () => Wm.place(0, 0, 1, 0.5) },
-                { text: "Bottom", key: "⌥⌘↓", action: () => Wm.place(0, 0.5, 1, 0.5) },
+                { text: "Left", key: "⊞←", action: () => Wm.place(0, 0, 0.5, 1) },
+                { text: "Right", key: "⊞→", action: () => Wm.place(0.5, 0, 0.5, 1) },
+                { text: "Top", action: () => Wm.place(0, 0, 1, 0.5) },
+                { text: "Bottom", action: () => Wm.place(0, 0.5, 1, 0.5) },
                 sep(),
                 { header: true, text: "Quarters" },
                 { text: "Top Left", action: () => Wm.place(0, 0, 0.5, 0.5) },
@@ -151,7 +151,7 @@ Singleton {
                 { text: "Bottom Left", action: () => Wm.place(0, 0.5, 0.5, 0.5) },
                 { text: "Bottom Right", action: () => Wm.place(0.5, 0.5, 0.5, 0.5) },
                 sep(),
-                { text: "Return to Previous Size", key: "⌥⌘R", action: () => Wm.place(-1, -1, -1, -1) }
+                { text: "Return to Previous Size", action: () => Wm.place(-1, -1, -1, -1) }
             ] },
             { text: "Full Screen Tile", enabled: !!app, submenu: [
                 { text: "Left of Screen", action: () => Wm.place(0, 0, 0.5, 1) },
@@ -177,18 +177,18 @@ Singleton {
         ]
     }
 
-    function fullscreenItem() { return { text: "Enter Full Screen", key: "⌃⌘F", enabled: !!app, action: () => Wm.toggleFullscreen() } }
+    function fullscreenItem() { return { text: "Enter Full Screen", enabled: !!app, action: () => Wm.toggleFullscreen() } }
 
     function buildApp() {
         const k = kind
         const menus = [{ title: appName, bold: true, items: appMenu() }]
         if (k === "finder") {
             menus.push({ title: "File", items: [
-                { text: "New Finder Window", key: "⌥⌘Space", action: () => Apps.openFinder(Settings.home) },
+                { text: "New Finder Window", key: "⊞E", action: () => Apps.openFinder(Settings.home) },
                 { text: "New Folder", key: "⇧⌘N", enabled: !!app, action: sc("CTRL SHIFT", "N") },
                 { text: "New Tab", key: "⌘T", enabled: !!app, action: sc("CTRL", "T") },
                 { text: "Open", key: "⌘O", enabled: !!app, action: sc("", "Return") },
-                { text: "Close Window", key: "⌘W", enabled: !!app, action: () => Wm.closeActive() },
+                { text: "Close Window", key: "⌥F4", enabled: !!app, action: () => Wm.closeActive() },
                 sep(),
                 { text: "Get Info", key: "⌘I", enabled: !!app, action: sc("ALT", "Return") },
                 { text: "Rename", enabled: !!app, action: sc("", "F2") },
@@ -219,7 +219,7 @@ Singleton {
                 { text: "Home", action: open(home("")) },
                 { text: "Computer", action: open("/") },
                 { text: "Network", action: open("network:///") },
-                { text: "Applications", key: "⇧⌘A", action: () => Shell.toggleLaunchpad() },
+                { text: "Applications", key: "F4", action: () => Shell.toggleLaunchpad() },
                 { text: "Utilities", action: () => Shell.openSpotlight("Utilities") },
                 sep(),
                 { text: "Go to Folder…", action: () => Shell.openSpotlight("~/") },
@@ -227,11 +227,11 @@ Singleton {
             ] })
         } else if (k === "terminal") {
             menus.push({ title: "Shell", items: [
-                { text: "New Window", key: "⌘T", action: () => Apps.openTerminal() },
+                { text: "New Window", key: "⌃⌥T", action: () => Apps.openTerminal() },
                 { text: "New Tab", key: "⌘T", action: sc("CTRL SHIFT", "T") },
                 sep(),
                 { text: "Close Tab", key: "⌘W", action: sc("CTRL SHIFT", "Q") },
-                { text: "Close Window", key: "⇧⌘W", action: () => Wm.closeActive() },
+                { text: "Close Window", key: "⌥F4", action: () => Wm.closeActive() },
                 sep(),
                 { text: "Export Text As…", enabled: false },
                 { text: "Print…", enabled: false }

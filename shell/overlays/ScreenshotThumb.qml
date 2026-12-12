@@ -6,7 +6,7 @@ import qs.config
 import qs.services
 import qs.widgets
 
-// The floating thumbnail after ⇧⌘3/4: bottom right for a few seconds; click to mark it up,
+// The floating thumbnail after a screenshot: bottom right for a few seconds; click to mark it up,
 // swipe it right to dismiss.
 PanelWindow {
     id: win

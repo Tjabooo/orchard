@@ -10,8 +10,8 @@ import qs.services
 import qs.widgets
 import "../widgets/Emoji.js" as Emoji
 
-// Spotlight (⌘Space): the Tahoe glass search pill, results below it.
-// Modes like Tahoe: Apps ⌃1 · Files ⌃2 · Actions ⌃3 · Clipboard ⌃4, plus emoji (⌃⌘Space).
+// Spotlight (Super+S): the Tahoe glass search pill, results below it.
+// Modes like Tahoe: Apps ⌃1 · Files ⌃2 · Actions ⌃3 · Clipboard ⌃4, plus emoji (Super+.).
 PanelWindow {
     id: win
     required property ShellScreen modelData
