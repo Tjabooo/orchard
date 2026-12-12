@@ -289,10 +289,60 @@ local function restore_fullscreen(ws, addr, front)
         hl.dispatch(hl.dsp.window.bring_to_top())
     end
 end
+-- Games stay fullscreen. CS2 kept dropping to a floating window mid-match on 12-12 with no new
+-- or maximised window around, so whatever knocks a game out (a drag, another window's fullscreen,
+-- something not found yet), it goes back to fullscreen. Only leaving it on purpose (SUPER+F:
+-- ember-fullscreen writes "ADDRESS EPOCH" to $XDG_RUNTIME_DIR/fullscreen-intent first) keeps it
+-- windowed. At most 3 restores per window in 20 s, so it can never fight another fullscreen app.
+local GAME_CLASSES = { "^steam_app_", "^gamescope$", "^cs2$", "^VIctory$" }
+local game_fs = {}                       -- address → true while a game is in real fullscreen
+local game_restores = {}                 -- address → epoch seconds of recent restores
+local function is_game(w)
+    local c = w.class or ""
+    for _, p in ipairs(GAME_CLASSES) do if c:match(p) then return true end end
+    return false
+end
+local function left_on_purpose(addr)
+    local f = io.open((os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/fullscreen-intent")
+    if not f then return false end
+    local a, t = (f:read("l") or ""):match("^(%S+)%s+(%d+)")
+    f:close()
+    return a and (a == addr or a == addr:gsub("^0x", "")) and os.time() - tonumber(t) <= 3
+end
+local function keep_game_fullscreen(addr)
+    local now, recent = os.time(), {}
+    for _, t in ipairs(game_restores[addr] or {}) do if now - t < 20 then recent[#recent + 1] = t end end
+    game_restores[addr] = recent
+    if #recent >= 3 then return end
+    hl.timer(function()
+        local g = hl.get_window("address:" .. addr)
+        if not g or (g.fullscreen or 0) ~= 0 or not g.workspace then return end
+        for _, o in ipairs(hl.get_windows({ mapped = true }) or {}) do
+            if o.address ~= addr and o.workspace and o.workspace.id == g.workspace.id and (o.fullscreen or 0) == 2 then return end
+        end
+        local front = hl.get_active_window()
+        recent[#recent + 1] = os.time()
+        hl.dispatch(hl.dsp.window.fullscreen({ action = "set", window = "address:" .. addr }))
+        game_fs[addr] = true
+        if front and front.address ~= addr and front.workspace and front.workspace.id == g.workspace.id then
+            hl.dispatch(hl.dsp.focus({ window = "address:" .. front.address }))
+            hl.dispatch(hl.dsp.window.bring_to_top())
+        end
+    end, { timeout = 250, type = "oneshot" })
+end
+-- a game already fullscreen when the config (re)loads is guarded too
+for _, w in ipairs(hl.get_windows({ mapped = true }) or {}) do
+    if (w.fullscreen or 0) == 2 and is_game(w) then game_fs[w.address] = true end
+end
 hl.on("window.fullscreen", function(w)
     if not w then return end
     local fs, ws = w.fullscreen or 0, ws_id(w)
     if fs == 2 and ws then real_fs[ws] = w.address end
+    if fs == 2 and is_game(w) then game_fs[w.address] = true end
+    if fs == 0 and game_fs[w.address] then
+        game_fs[w.address] = nil
+        if not left_on_purpose(w.address) then keep_game_fullscreen(w.address) end
+    end
     if fs == 0 and ws and real_fs[ws] == w.address then
         real_fs[ws], dropped[ws] = nil, w.address
         hl.timer(function() if dropped[ws] == w.address then dropped[ws] = nil end end, { timeout = 500, type = "oneshot" })
@@ -308,7 +358,7 @@ hl.on("window.fullscreen", function(w)
 end)
 hl.on("window.destroy", function(w)
     if not w then return end
-    zoomed[w.address] = nil
+    zoomed[w.address], game_fs[w.address], game_restores[w.address] = nil, nil, nil
     for ws, a in pairs(real_fs) do if a == w.address then real_fs[ws] = nil end end
 end)
 
