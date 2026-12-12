@@ -286,13 +286,21 @@ end)
 
 do
     local snap = (os.getenv("XDG_DATA_HOME") or (HOME .. "/.local/share")) .. "/orchard/plugins/orchard-snap.so"
-    local f = io.open(snap)
-    if f then f:close(); pcall(hl.plugin.load, snap) end
-    for _, p in ipairs(hl.get_loaded_plugins and hl.get_loaded_plugins() or {}) do
-        -- it does the edge resizing (one axis per side, title bar included): Hyprland's own
-        -- border resize would grab the nearest corner first
-        if p.name == "orchard-snap" then hl.config({ general = { resize_on_border = false, hover_icon_on_border = false } }) end
+    local function loaded()
+        for _, p in ipairs(hl.get_loaded_plugins and hl.get_loaded_plugins() or {}) do
+            if p.name == "orchard-snap" then return true end
+        end
+        return false
     end
+    -- Hyprland only skips a plugin already loaded from the SAME path: a live update loads it from
+    -- a fresh path, so loading the installed copy again on reload would hook everything twice
+    if not loaded() then
+        local f = io.open(snap)
+        if f then f:close(); pcall(hl.plugin.load, snap) end
+    end
+    -- it does the edge resizing (one axis per side, title bar included): Hyprland's own
+    -- border resize would grab the nearest corner first
+    if loaded() then hl.config({ general = { resize_on_border = false, hover_icon_on_border = false } }) end
 end
 
 ------------------------------------------------------------------
