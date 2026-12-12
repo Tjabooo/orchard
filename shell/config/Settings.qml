@@ -55,7 +55,7 @@ Singleton {
             property bool showNowPlaying: false
             // Dock
             property int dockSize: 52
-            property bool dockMagnify: false
+            property bool dockMagnify: true
             property int dockMagnifySize: 92
             property bool dockAutohide: false
             property bool dockRecents: true

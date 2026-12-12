@@ -34,12 +34,27 @@ PanelWindow {
 
     mask: Region { item: revealed ? hitRect : hotStrip }
     Item { id: hotStrip; anchors.bottom: parent.bottom; width: parent.width; height: 2 }
+    // Input area. While the pointer is in, it's the largest the magnified Dock can get, so the
+    // Dock growing never pushes the pointer out (which used to make it flicker in and out).
+    readonly property bool hovering: hoverArea.containsMouse
     Item {
         id: hitRect
-        x: shelf.x; width: shelf.width
-        y: dock.height - dock.dockH - dock.margin - (dock.magnify && hoverArea.containsMouse ? dock.size * (dock.maxScale - 1) : 0)
+        readonly property real grow: dock.magnify && dock.hovering ? dock.size * (dock.maxScale - 1) : 0
+        x: Math.max(0, dock.baseLeft - dock.pad - grow * 2.2)
+        width: Math.min(dock.width - x, dock.baseW + grow * 4.4)
+        y: dock.height - dock.dockH - dock.margin - grow
         height: dock.height - y
     }
+
+    // un-magnified layout: tile = size + 4 wide, divider 17
+    readonly property int tileW: size + 4
+    readonly property real baseRowW: (items.length + minimized.length + 2) * tileW + 17
+    readonly property real baseW: baseRowW + pad * 2
+    readonly property real baseLeft: (width - baseW) / 2 + pad          // row start, in window coords
+    readonly property real baseMouse: hoverArea.mx - baseLeft
+    function slotOf(i) { return i * tileW + tileW / 2 + (i >= items.length ? 17 : 0) }
+    property real magAmount: magnify && hovering ? 1 : 0
+    Behavior on magAmount { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
     // ---- model --------------------------------------------------------------------------
     readonly property var defaultPins: {
@@ -112,6 +127,13 @@ PanelWindow {
         if (on && !p.includes(id)) p.splice(p.length - 1, 0, id)
         if (!on) p = p.filter(x => x !== id)
         Settings.s.dockPinned = p
+    }
+    // where minimised windows fly to: just right of the divider, in screen coordinates
+    Component.onCompleted: Shell.docks[modelData.name] = dock
+    function minTarget() {
+        const p = divider.mapToItem(null, divider.width + dock.size / 2, divider.height / 2)
+        const top = dock.modelData.height - dock.height
+        return { x: p.x, y: dock.revealed ? top + p.y : dock.modelData.height, w: dock.size }
     }
     // tile coordinates are in this (bottom-anchored) window; menus open above the icon
     function ctx(x, y, items) { Shell.contextMenu(dock.modelData, x, dock.modelData.height - dock.height + y, items, true) }
@@ -201,7 +223,10 @@ PanelWindow {
                     baseSize: dock.size
                     magnify: dock.magnify
                     maxScale: dock.maxScale
-                    mouseX: hoverArea.mx - shelf.x - row.x
+                    required property int index
+                    mouseX: dock.baseMouse
+                    slot: dock.slotOf(index)
+                    amount: dock.magAmount
                     onActivated: tile => dock.open(modelData, tile)
                     onContext: (x, y) => dock.contextFor(modelData, x, y)
                 }
@@ -209,6 +234,7 @@ PanelWindow {
 
             // divider
             Item {
+                id: divider
                 width: 17; height: dock.size
                 Rectangle {
                     anchors.centerIn: parent
@@ -229,7 +255,10 @@ PanelWindow {
                     baseSize: dock.size
                     magnify: dock.magnify
                     maxScale: dock.maxScale
-                    mouseX: hoverArea.mx - shelf.x - row.x
+                    required property int index
+                    mouseX: dock.baseMouse
+                    slot: dock.slotOf(dock.items.length + index)
+                    amount: dock.magAmount
                     onActivated: Wm.unminimize(modelData)
                     onContext: (x, y) => dock.ctx(x, y, [
                         { text: "Open", action: () => Wm.unminimize(modelData) },
@@ -244,7 +273,9 @@ PanelWindow {
                 baseSize: dock.size
                 magnify: dock.magnify
                 maxScale: dock.maxScale
-                mouseX: hoverArea.mx - shelf.x - row.x
+                mouseX: dock.baseMouse
+                slot: dock.slotOf(dock.items.length + dock.minimized.length)
+                amount: dock.magAmount
                 onActivated: Apps.openFinder(Settings.home + "/Downloads")
                 onContext: (x, y) => dock.ctx(x, y, [
                     { text: "Open “Downloads”", action: () => Apps.openFinder(Settings.home + "/Downloads") },
@@ -258,7 +289,9 @@ PanelWindow {
                 baseSize: dock.size
                 magnify: dock.magnify
                 maxScale: dock.maxScale
-                mouseX: hoverArea.mx - shelf.x - row.x
+                mouseX: dock.baseMouse
+                slot: dock.slotOf(dock.items.length + dock.minimized.length + 1)
+                amount: dock.magAmount
                 onActivated: Apps.openFinder("trash:///")
                 onContext: (x, y) => dock.ctx(x, y, [
                     { text: "Open", action: () => Apps.openFinder("trash:///") },

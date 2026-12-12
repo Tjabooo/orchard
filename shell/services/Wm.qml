@@ -119,7 +119,10 @@ Singleton {
     function forceQuit(c) { if (c && c.pid > 0) Quickshell.execDetached(["kill", "-9", String(c.pid)]) }
     function minimize(c) {
         c = c || activeClient
-        if (c) dispatch("hl.dsp.window.move({ workspace = " + q(minimizedWs) + ", window = " + sel(c.address) + ", follow = false })")
+        if (!c) return
+        c = clients.find(w => w.address === c.address) || c
+        const go = () => dispatch("hl.dsp.window.move({ workspace = " + q(minimizedWs) + ", window = " + sel(c.address) + ", follow = false })")
+        if (!Shell.animateMinimize(c, false, go)) go()
     }
     function hideApp(cls) {
         cls = cls || activeClass
@@ -134,7 +137,11 @@ Singleton {
         for (const w of clients) if (isHidden(w))
             dispatch("hl.dsp.window.move({ workspace = " + q(focusedWorkspace) + ", window = " + sel(w.address) + ", follow = false })")
     }
-    function unminimize(c) { focusWindow(c) }
+    function unminimize(c) {
+        if (!c) return
+        const back = () => focusWindow(c)
+        if (!Shell.animateMinimize(c, true, back)) back()
+    }
     function toggleZoom(c) {
         c = c || activeClient
         if (c) dispatch("hl.dsp.window.fullscreen({ mode = \"maximized\", window = " + sel(c.address) + " })")

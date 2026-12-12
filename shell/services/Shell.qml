@@ -38,6 +38,23 @@ Singleton {
         popup = "ctx"
     }
 
+    // ---- minimise / restore animation (overlays/MinimizeFx.qml) -------------------------------
+    property var docks: ({})             // screen name → Dock (registers itself)
+    property var minFx: null             // { screen, address, x, y, w, h, tx, ty, tw, restore, swap }
+    function animateMinimize(c, restore, swap) {
+        if (minFx || !c || !c.at || !c.size) return false
+        const mon = Hyprland.monitors.values.find(m => m.id === c.monitor)
+        if (!mon) return false
+        const screen = restore ? (Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : mon.name) : mon.name
+        const dock = docks[screen]
+        if (!dock || !dock.minTarget) return false
+        const sm = Hyprland.monitors.values.find(m => m.name === screen) || mon
+        const t = dock.minTarget()
+        minFx = { screen: screen, address: c.address, x: c.at[0] - sm.x, y: c.at[1] - sm.y,
+                  w: c.size[0], h: c.size[1], tx: t.x, ty: t.y, tw: t.w, restore: restore, swap: swap }
+        return true
+    }
+
     // ---- full-screen overlays ----------------------------------------------------------------
     property bool spotlightOpen: false
     property string spotlightQuery: ""

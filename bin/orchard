@@ -9,8 +9,10 @@
 #   orchard screenshot screen|region|window [--clipboard]
 #   orchard sound <name>                       UI sound (screenshot, trash, volume, alert, login)
 #   orchard quit-app                           close every window of the frontmost app
-#   orchard fit                                shrink floating windows that don't fit their screen
-#                                               (tiled/maximised windows float on the way in)
+#   orchard build-plugins                      build hyprbars (title bars) for the running Hyprland
+#   orchard fit                                pull floating windows back inside the usable area
+#                                               (below the menu bar, above the Dock); shrink to 80 %
+#                                               the ones bigger than it. Runs at start + on window open
 #   orchard osd volume|brightness              show the HUD
 #   orchard appearance light|dark              apply Light/Dark to GTK, Qt, icons, Hyprland, kitty
 set -euo pipefail
@@ -77,11 +79,29 @@ for c in j("clients"):
     ax, ay, aw, ah = m["x"] + l, m["y"] + t, mw - l - r, mh - t - b
     (x, y), (w, h) = c["at"], c["size"]
     if w <= aw and h <= ah and x >= ax and y >= ay and x + w <= ax + aw and y + h <= ay + ah: continue
-    nw, nh = min(w, round(aw * 0.8)), min(h, round(ah * 0.8))
     sel = f'window = "address:{c["address"]}"'
+    if w <= aw and h <= ah:   # fits, just hangs off the edge / under the menu bar: slide it in
+        run(f'hl.dsp.window.move({{ x = {min(max(x, ax), ax + aw - w)}, y = {min(max(y, ay), ay + ah - h)}, {sel} }})')
+        continue
+    nw, nh = min(w, round(aw * 0.8)), min(h, round(ah * 0.8))
     run(f'hl.dsp.window.resize({{ x = {nw}, y = {nh}, {sel} }})')
     run(f'hl.dsp.window.move({{ x = {ax + (aw - nw) // 2}, y = {ay + (ah - nh) // 2}, {sel} }})')
 PY
+}
+
+build_plugins() { # hyprbars from hyprwm/hyprland-plugins, at the commit pinned for this Hyprland
+    local src="${XDG_CACHE_HOME:-$HOME/.cache}/orchard/hyprland-plugins"
+    local out="${XDG_DATA_HOME:-$HOME/.local/share}/orchard/plugins"
+    local commit pin
+    commit="$(hyprctl version -j | python3 -c 'import json,sys; print(json.load(sys.stdin)["commit"])')"
+    if [[ -d "$src/.git" ]]; then git -C "$src" fetch -q origin; else git clone -q https://github.com/hyprwm/hyprland-plugins "$src"; fi
+    git -C "$src" checkout -q origin/HEAD -- hyprpm.toml 2>/dev/null || git -C "$src" checkout -q FETCH_HEAD -- hyprpm.toml 2>/dev/null || true
+    pin="$(grep -F "\"$commit\"" "$src/hyprpm.toml" | head -1 | sed -E 's/.*", "([0-9a-f]+)".*/\1/')"
+    [[ -n "$pin" ]] || { echo "orchard: no hyprland-plugins commit pinned for Hyprland $commit yet; using the newest" >&2; pin="origin/HEAD"; }
+    git -C "$src" checkout -q --detach "$pin"
+    nice -n 10 make -C "$src/hyprbars" -j4 >/dev/null
+    mkdir -p "$out" && cp "$src/hyprbars/hyprbars.so" "$out/hyprbars.so"
+    echo "built hyprbars ($pin) → $out/hyprbars.so; takes effect on the next Hyprland reload"
 }
 
 lock() {
@@ -317,6 +337,7 @@ case "$cmd" in
     screenshot) screenshot "$@" ;;
     quit-app)   quit_app ;;
     fit)        fit ;;
+    build-plugins) build_plugins ;;
     look-apply) look_apply ;;
     windows)    windows "$1" ;;
     find)       find_files "$*" ;;

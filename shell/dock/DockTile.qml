@@ -16,15 +16,19 @@ Item {
     property int baseSize: 52
     property bool magnify: false
     property real maxScale: 1.6
-    property real mouseX: -1000
+    property real mouseX: -1000          // pointer, in the un-magnified row's coordinates
+    property real slot: 0                // this tile's centre in the un-magnified row
+    property real amount: 0              // 0..1: magnification eases in/out as the pointer enters/leaves
     signal activated(var tile)
     signal context(real x, real y)
 
-    // macOS magnification: cosine falloff over ~3 icons either side
-    readonly property real centerX: x + width / 2
-    readonly property real dist: Math.abs(mouseX - centerX)
+    // macOS magnification: cosine falloff over ~3 icons either side. Measured against the fixed
+    // un-magnified layout (not the tile's live x), so growing icons can't move the reference
+    // point and feed back into themselves.
+    readonly property real dist: Math.abs(mouseX - slot)
     readonly property real reach: baseSize * 2.6
-    readonly property real scaleNow: magnify && dist < reach ? 1 + (maxScale - 1) * Math.pow(Math.cos(dist / reach * Math.PI / 2), 2) : 1
+    readonly property real scaleNow: magnify && dist < reach
+        ? 1 + (maxScale - 1) * amount * Math.pow(Math.cos(dist / reach * Math.PI / 2), 2) : 1
     readonly property real sz: baseSize * scaleNow
 
     width: sz + 4

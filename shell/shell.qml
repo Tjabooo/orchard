@@ -24,6 +24,7 @@ ShellRoot {
     Variants { model: Quickshell.screens; Osd {} }
     Variants { model: Quickshell.screens; ScreenshotThumb {} }
     Variants { model: Quickshell.screens; ScreenshotBar {} }
+    Variants { model: Quickshell.screens; MinimizeFx {} }
     Variants { model: Quickshell.screens; Dialogs {} }
     Variants { model: Quickshell.screens; MissionControl {} }
     Variants { model: Quickshell.screens; Launchpad {} }

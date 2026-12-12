@@ -165,6 +165,7 @@ hl.config({
     cursor = {
         no_hardware_cursors = host.no_hardware_cursors ~= false,
         inactive_timeout    = 0,
+        no_warps            = true,            -- focusing a window never moves the pointer (macOS)
     },
     xwayland = { force_zero_scaling = true },
     dwindle = { preserve_split = true },
@@ -189,6 +190,69 @@ hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 2.6, bezier = 
 -- WINDOWS  (everything floats, like a Mac; ⌃🌐 arrows / Window menu tile on request)
 ------------------------------------------------------------------
 hl.window_rule({ name = "mac-float", match = { class = ".*" }, float = true, center = true })
+
+-- Apps that remember a huge size (maximised on another desktop, or just big) open at most 90 %
+-- of the free area (between the menu bar and the Dock), centred in it, so there is always a
+-- margin around a new window. Runs before the window's first frame, so nothing jumps.
+local function fit_new(w)
+    if not w or not w.floating or (w.fullscreen or 0) > 0 or not w.monitor then return end
+    local m, r = w.monitor, w.monitor.reserved or {}
+    local s = m.scale or 1
+    local ax, ay = m.x + (r.left or 0), m.y + (r.top or 0)
+    local aw = m.width / s - (r.left or 0) - (r.right or 0)
+    local ah = m.height / s - (r.top or 0) - (r.bottom or 0)
+    local mw, mh = math.floor(aw * 0.9), math.floor(ah * 0.9)
+    local cw, ch = w.size.x, w.size.y
+    if cw <= mw and ch <= mh then return end
+    local nw, nh = math.min(cw, mw), math.min(ch, mh)
+    hl.dispatch(hl.dsp.window.resize({ x = nw, y = nh, window = w }))
+    hl.dispatch(hl.dsp.window.move({ x = math.floor(ax + (aw - nw) / 2), y = math.floor(ay + (ah - nh) / 2), window = w }))
+end
+-- once at map, once a tick later: the client's first commit can still carry its own size
+hl.on("window.open", function(w)
+    fit_new(w)
+    hl.timer(function() fit_new(w) end, { timeout = 1, type = "oneshot" })
+end)
+
+------------------------------------------------------------------
+-- TITLE BARS  (hyprbars, Hyprland's official plugin; `orchard build-plugins` builds it)
+------------------------------------------------------------------
+-- Mac title bar with traffic lights for windows that don't draw their own. Loaded only while
+-- orchard runs: hook.lua unloads it again when you switch back to your own desktop.
+local PLUGIN_DIR = (os.getenv("XDG_DATA_HOME") or (HOME .. "/.local/share")) .. "/orchard/plugins/"
+local function exists(path) local f = io.open(path) if f then f:close() return true end return false end
+if exists(PLUGIN_DIR .. "hyprbars.so") and pcall(hl.plugin.load, PLUGIN_DIR .. "hyprbars.so") and hl.plugin.hyprbars then
+    local mf = io.open((os.getenv("XDG_STATE_HOME") or (HOME .. "/.local/state")) .. "/orchard/appearance")
+    local dark = mf and mf:read("l") == "dark"
+    if mf then mf:close() end
+    hl.config({ plugin = { hyprbars = {
+        bar_height                 = 28,
+        bar_color                  = dark and "rgb(2c2c2e)" or "rgb(ececec)",
+        ["col.text"]               = dark and "rgb(dcdcdc)" or "rgb(4d4d4d)",
+        bar_text_font              = "SF Pro Text",
+        bar_text_size              = 10,
+        bar_text_weight            = "semibold",
+        bar_text_align             = "center",
+        bar_buttons_alignment      = "left",
+        bar_padding                = 13,
+        bar_button_padding         = 8,
+        bar_part_of_window         = true,
+        bar_precedence_over_border = true,
+        icon_on_hover              = true,
+        inactive_button_color      = dark and "rgb(4b4b4d)" or "rgb(d1d1d1)",
+        on_double_click            = [[hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximized" })']],
+    } } })
+    -- traffic lights, left to right: close · minimise · full screen
+    local function button(color, icon, action)
+        hl.plugin.hyprbars.add_button({ bg_color = color, fg_color = "rgba(00000099)", size = 12, icon = icon, action = action })
+    end
+    button("rgb(ff5f57)", "×", "hyprctl dispatch 'hl.dsp.window.close()'")
+    button("rgb(febc2e)", "−", "hyprctl dispatch 'hl.dsp.global(\"orchard:minimize\")'")
+    button("rgb(28c840)", "+", "hyprctl dispatch 'hl.dsp.window.fullscreen()'")
+    -- apps that draw their own title bar / window buttons get none from us
+    hl.window_rule({ name = "bars-off-csd", ["hyprbars:no_bar"] = true, match = { class =
+        "^(vivaldi.*|chromium|google-chrome.*|brave-browser|firefox|librewolf|zen.*|discord|vesktop|com.t3tools.T3Code|code|code-oss|Code|cursor|Spotify|spotify|steam|org.quickshell|quickshell|org.gnome.*|com.mitchellh.ghostty|obsidian|slack|signal)$" } })
+end
 hl.window_rule({ name = "idle-fullscreen", match = { class = ".*" }, idle_inhibit = "fullscreen" })
 hl.window_rule({
     name = "pip", match = { title = "^(Picture-in-Picture|Picture in picture)$" },
@@ -204,6 +268,7 @@ hl.layer_rule({ match = { namespace = "^orchard-dock$" },    blur = true, ignore
 hl.layer_rule({ match = { namespace = "^orchard-overlay$" }, blur = true, ignore_alpha = 0.3, no_anim = true })
 hl.layer_rule({ match = { namespace = "^orchard-full$" },    blur = true, ignore_alpha = 0.0, no_anim = true })
 hl.layer_rule({ match = { namespace = "^orchard-desktop$" }, no_anim = true })
+hl.layer_rule({ match = { namespace = "^orchard-fx$" },      no_anim = true })
 hl.layer_rule({ match = { namespace = "^hyprpicker$" },      no_anim = true })
 hl.layer_rule({ match = { namespace = "^selection$" },       no_anim = true })
 
