@@ -29,6 +29,13 @@ All notable changes to this project are listed here ([Keep a Changelog](https://
 - Units in `replace_units` that live in `~/.config/systemd/user` (like a custom waybar.service)
   came back as soon as the desktop's session target started: `mask --runtime` loses to that
   directory. Masks now go in `$XDG_RUNTIME_DIR/systemd/user.control`.
+- orchard-snap window edges: the grab band is now 5 px outside to 4 px inside the frame (a bit more
+  at the corners) and reaches into the top of the title bar without hyprbars taking the press.
+  Clicks always reach the window you see: windows hidden behind a fullscreen app, popups, the menu
+  bar and the Dock no longer catch them. Letting go of a title-bar drag anywhere on the menu bar
+  fills the screen. Only real fullscreen sends the other windows behind when you pick it.
+- orchard-snap can be reloaded: it was built with unique symbols, so glibc never unloaded it and
+  `hyprctl plugin unload` + `load` of the same file quietly brought the old build back.
 
 ## [0.1.0] - 2026-12-12
 

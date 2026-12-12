@@ -1,21 +1,25 @@
 // orchard-snap: window handling Hyprland 0.57 doesn't do the Mac way, and Lua can't reach.
+//  - floating windows resize from the edge you grab (one axis on a side, both at a corner), with
+//    the matching cursor. The grab band follows the visible frame (title bar included): a few px
+//    outside it and a few px in, a little more at the corners. Hyprland's own resize_on_border
+//    always takes the nearest corner and stops at the title bar.
 //  - X11 apps that draw their own title bar (Steam, …) can be dragged and resized by it: Hyprland
 //    advertises _NET_WM_MOVERESIZE to X clients but never handles the request
-//  - floating windows resize from the edge you grab (one axis on a side, both on a corner), with
-//    the matching cursor, measured around the whole window including its title bar. Hyprland's
-//    own resize_on_border always takes the nearest corner and stops at the title bar.
 //  - a window dragged by its title bar stops at the menu bar
-//  - letting go at the very top of a screen calls the Lua function `orchard_snap_top(address)`
-//    (orchard.lua maximises the window there)
-//  - focusing a fullscreen app puts the other windows of its screen back behind it: Hyprland lets
-//    every new floating window (all of them, in orchard) stay above fullscreen forever
+//  - letting go of a title-bar drag on the menu bar (the screen's reserved top) calls the Lua
+//    function `orchard_snap_top(address)` (orchard.lua fills the screen with the window)
+//  - picking a fullscreen app puts the other windows of its workspace behind it: Hyprland draws
+//    every floating window it once allowed over fullscreen above it forever
 //  - an app's own minimise button (xdg set_minimized / X11 iconify) posts the same `minimized`
 //    event a taskbar's request does; Hyprland 0.57 drops the app's request on the floor
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/Compositor.hpp>
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
+#include <hyprland/src/desktop/view/LayerSurface.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
+#include <hyprland/src/desktop/state/FocusState.hpp>
+#include <hyprland/src/desktop/state/ViewState.hpp>
 #include <hyprland/src/workspace/HLWorkspace.hpp>
 #include <hyprland/src/output/Monitor.hpp>
 #include <hyprland/src/state/MonitorState.hpp>
@@ -24,38 +28,46 @@
 #include <hyprland/src/layout/supplementary/DragController.hpp>
 #include <hyprland/src/layout/target/Target.hpp>
 #include <hyprland/src/managers/input/InputManager.hpp>
+#include <hyprland/src/managers/SeatManager.hpp>
+#include <hyprland/src/managers/SessionLockManager.hpp>
 #include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
 #include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
 #include <hyprland/src/pointer/cursor/CursorShapeOverrideController.hpp>
+#include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/render/decorations/DecorationPositioner.hpp>
 #include <hyprland/src/ipc/s2/S2.hpp>
 #include <hyprland/src/xwayland/XWayland.hpp>
 #include <hyprland/src/xwayland/XSurface.hpp>
 #include <hyprland/src/protocols/core/Compositor.hpp>
+#include <hyprland/protocols/wlr-layer-shell-unstable-v1.hpp>
 #include <linux/input-event-codes.h>
 #include <xcb/xcb.h>
+#include <algorithm>
 #include <format>
 
-inline HANDLE PHANDLE = nullptr;
+static HANDLE PHANDLE = nullptr;
 
 using namespace Layout;
 
 namespace {
-    constexpr double    GRAB   = 10; // px outside the window that grab its edge
-    constexpr double    CORNER = 20; // px along each edge, from a corner, that grab the corner
+    // the grab band, in logical px. Measured from the frame's outer edge (border included): it
+    // reaches OUT px outside and IN px past the border into the window (its title bar on top)
+    constexpr double OUT        = 5;
+    constexpr double IN         = 4;
+    constexpr double CORNER_OUT = 8;  // corners reach a little further out
+    constexpr double CORNER_LEN = 16; // px along an edge, from a corner, that grab the corner
 
     PHLWINDOWREF        g_window; // the window being moved, while a move-drag runs
     bool                g_queued    = false;
+    bool                g_ownPress  = false; // we took the left press: its release is ours too
     uint8_t             g_hoverEdge = CORNER_NONE;
+    bool                g_hoverQueued = false;
     CHyprSignalListener g_move, g_button, g_ended;
     CFunctionHook*      g_clientMessageHook = nullptr;
+    CFunctionHook*      g_buttonHook        = nullptr;
     CHyprSignalListener g_open, g_active;
     std::vector<std::pair<PHLWINDOWREF, CHyprSignalListener>> g_stateListeners;
-    void*               g_windowForXID      = nullptr;
-
-    bool                usable(const PHLWINDOW& w) {
-        return validMapped(w) && !w->isHidden() && w->m_workspace && w->m_workspace->visible() && !Fullscreen::controller()->isFullscreen(w);
-    }
+    void*               g_windowForXID = nullptr;
 
     // the window as you see its frame: surface + title bar (reserved decorations) + border.
     // getFullWindowBoundingBox also counts the drop shadow, which reaches far beyond the frame.
@@ -65,6 +77,22 @@ namespace {
         const auto B    = sc<double>(w->presentation().borderSize());
         return {MAIN.x - RES.topLeft.x - B, MAIN.y - RES.topLeft.y - B, MAIN.width + RES.topLeft.x + RES.bottomRight.x + 2 * B,
                 MAIN.height + RES.topLeft.y + RES.bottomRight.y + 2 * B};
+    }
+
+    // drawn and taking input right now. A window behind a fullscreen/maximised one that isn't
+    // allowed over it is invisible and input-blocked: its edges must not catch anything.
+    bool onScreen(const PHLWINDOW& w) {
+        return validMapped(w) && !w->isHidden() && w->m_workspace && w->m_workspace->visible() && !w->isBlockedByFullscreen();
+    }
+
+    bool resizable(const PHLWINDOW& w) {
+        if (!w->isFloating() || Fullscreen::controller()->isFullscreen(w) || (w->backend().isX11() && w->backend().traits().overrideRedirect))
+            return false;
+        const auto T = w->layoutTarget();
+        if (!T)
+            return false;
+        const auto MIN = T->minSize(), MAX = T->maxSize();
+        return !(MIN && MAX && MIN->x >= MAX->x && MIN->y >= MAX->y);
     }
 
     const char* cursorFor(uint8_t edge) {
@@ -81,42 +109,103 @@ namespace {
         }
     }
 
-    // the floating window whose edge zone is under the pointer, and which edge; a window drawn on
-    // top of that spot wins (its content covers the zone)
-    std::pair<PHLWINDOW, uint8_t> edgeAt(const Vector2D& p) {
-        const auto& WINDOWS = Desktop::windowState()->windows();
-        for (auto it = WINDOWS.rbegin(); it != WINDOWS.rend(); ++it) {
-            const auto& w = *it;
-            if (!usable(w) || !w->isFloating())
-                continue;
-            const auto FULL = frameBox(w);
-            if (FULL.containsPoint(p))
-                return {nullptr, CORNER_NONE};
-            const CBox OUTER = {FULL.x - GRAB, FULL.y - GRAB, FULL.width + 2 * GRAB, FULL.height + 2 * GRAB};
-            if (!OUTER.containsPoint(p))
-                continue;
-            uint8_t edge = CORNER_NONE;
-            if (p.y < FULL.y + CORNER)
-                edge |= CORNER_TOP;
-            else if (p.y > FULL.y + FULL.height - CORNER)
-                edge |= CORNER_BOTTOM;
-            if (p.x < FULL.x + CORNER)
-                edge |= CORNER_LEFT;
-            else if (p.x > FULL.x + FULL.width - CORNER)
-                edge |= CORNER_RIGHT;
-            return {w, edge};
-        }
-        return {nullptr, CORNER_NONE};
+    enum eHit : uint8_t {
+        HIT_NONE,    // p is not near or on this window
+        HIT_CONTENT, // p is on the window, away from its edges: the window gets the click
+        HIT_EDGE,    // p is in the grab band
+    };
+
+    // where p falls on the frame F of a window with border B: the edge it grabs, or why not
+    std::pair<eHit, uint8_t> hitFrame(const CBox& F, double B, const Vector2D& p) {
+        // distance inside each outer edge; negative = outside the frame
+        const double L = p.x - F.x, R = F.x + F.width - p.x, T = p.y - F.y, BOT = F.y + F.height - p.y;
+        if (std::min({L, R, T, BOT}) < -CORNER_OUT)
+            return {HIT_NONE, CORNER_NONE};
+
+        const double BAND  = B + IN;
+        const bool   NEARX = L < BAND || R < BAND, NEARY = T < BAND || BOT < BAND;
+        const bool   INSIDE = L >= 0 && R >= 0 && T >= 0 && BOT >= 0;
+
+        // a corner: close to both edges, and in the band of at least one of them
+        const uint8_t CX = L < CORNER_LEN && L <= R ? CORNER_LEFT : (R < CORNER_LEN ? CORNER_RIGHT : CORNER_NONE);
+        const uint8_t CY = T < CORNER_LEN && T <= BOT ? CORNER_TOP : (BOT < CORNER_LEN ? CORNER_BOTTOM : CORNER_NONE);
+        if (CX && CY && (NEARX || NEARY))
+            return {HIT_EDGE, sc<uint8_t>(CX | CY)};
+
+        // past the corners only the corners reach out that far
+        if (std::min({L, R, T, BOT}) < -OUT)
+            return {HIT_NONE, CORNER_NONE};
+
+        uint8_t edge = CORNER_NONE;
+        if (NEARX)
+            edge = L <= R ? CORNER_LEFT : CORNER_RIGHT;
+        else if (NEARY)
+            edge = T <= BOT ? CORNER_TOP : CORNER_BOTTOM;
+        if (edge != CORNER_NONE)
+            return {HIT_EDGE, edge};
+        return {INSIDE ? HIT_CONTENT : HIT_NONE, CORNER_NONE};
     }
 
-    void setHover(uint8_t edge) {
-        if (edge == g_hoverEdge)
+    struct SEdge {
+        PHLWINDOW w;
+        uint8_t   edge    = CORNER_NONE;
+        bool      desktop = false; // nothing at p: no window, no layer that takes input above windows
+    };
+
+    // the window whose grab band is under the pointer, and which edge. Whatever is drawn on top at
+    // that spot wins: a layer above the windows (menu bar, Dock, notifications), a popup, or a
+    // window above covering it with its content.
+    SEdge edgeAt(const Vector2D& p) {
+        if (g_pSessionLockManager->isSessionLocked() || g_pSeatManager->m_seatGrab)
+            return {};
+
+        if (const auto MON = State::monitorState()->query().vec(p).run()) {
+            PHLLS    ls;
+            Vector2D local;
+            const auto HIT = Desktop::viewState()->hitTest();
+            if (HIT.layerPopupSurfaceAt(p, MON, &local, &ls) || HIT.layerSurfaceAt(p, &MON->m_layerSurfaceLayers[ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY], &local, &ls) ||
+                HIT.layerSurfaceAt(p, &MON->m_layerSurfaceLayers[ZWLR_LAYER_SHELL_V1_LAYER_TOP], &local, &ls))
+                return {};
+        }
+
+        // floating windows draw above tiled ones, and a shown special workspace above the rest
+        const auto& WINDOWS = Desktop::windowState()->windows();
+        for (const bool SPECIAL : {true, false}) {
+            for (auto it = WINDOWS.rbegin(); it != WINDOWS.rend(); ++it) {
+                const auto& w = *it;
+                if (!onScreen(w) || !w->isFloating() || w->onSpecialWorkspace() != SPECIAL)
+                    continue;
+                if (w->hasPopupAt(p))
+                    return {};
+                const auto [HIT, EDGE] = hitFrame(frameBox(w), w->presentation().borderSize(), p);
+                if (HIT == HIT_NONE)
+                    continue;
+                if (HIT == HIT_CONTENT || !resizable(w))
+                    return {}; // this window's content (or a window you can't resize) is on top here
+                return {w, EDGE};
+            }
+        }
+        return {.desktop = true};
+    }
+
+    void showHover(const SEdge& at) {
+        const uint8_t EDGE = at.w ? at.edge : CORNER_NONE;
+        if (EDGE == g_hoverEdge)
             return;
-        g_hoverEdge = edge;
-        if (edge == CORNER_NONE)
-            Pointer::Cursor::overrideController->unsetOverride(Pointer::Cursor::CURSOR_OVERRIDE_WINDOW_EDGE);
-        else
-            Pointer::Cursor::overrideController->setOverride(cursorFor(edge), Pointer::Cursor::CURSOR_OVERRIDE_WINDOW_EDGE);
+        g_hoverEdge = EDGE;
+        if (EDGE != CORNER_NONE) {
+            Pointer::Cursor::overrideController->setOverride(cursorFor(EDGE), Pointer::Cursor::CURSOR_OVERRIDE_WINDOW_EDGE);
+            return;
+        }
+        Pointer::Cursor::overrideController->unsetOverride(Pointer::Cursor::CURSOR_OVERRIDE_WINDOW_EDGE);
+        // unsetting brings back the last cursor any app asked for. Over the bare desktop that is
+        // stale (the app you just left); a window sends its own again when the pointer is on it
+        if (at.desktop)
+            g_pHyprRenderer->setCursorFromName("left_ptr");
+    }
+
+    void clearHover() {
+        showHover({});
     }
 
     // keep the top of the window (title bar included) at or below the top of the work area
@@ -144,9 +233,22 @@ namespace {
         const auto& DRAG   = g_layoutManager->dragController();
         const auto  TARGET = DRAG->target();
         if (!TARGET) {
-            setHover(edgeAt(g_pInputManager->getMouseCoordsInternal()).second);
+            const bool WASEMPTY = g_pInputManager->m_emptyFocusCursorSet;
+            showHover(edgeAt(g_pInputManager->getMouseCoordsInternal()));
+            // Hyprland sets left_ptr itself when the pointer leaves every surface, right after
+            // this event; put the resize cursor back over it
+            if (g_hoverEdge != CORNER_NONE && !WASEMPTY && !g_hoverQueued) {
+                g_hoverQueued = true;
+                g_pEventLoopManager->doLater([] {
+                    g_hoverQueued = false;
+                    if (g_hoverEdge != CORNER_NONE && g_pInputManager->m_emptyFocusCursorSet && !g_layoutManager->dragController()->target())
+                        g_pHyprRenderer->setCursorFromName(cursorFor(g_hoverEdge));
+                });
+            }
             return;
         }
+        // a drag shows its own cursor (grabbing / the edge it resizes)
+        clearHover();
         if (DRAG->mode() != MBIND_MOVE)
             return;
         const auto W = TARGET->window();
@@ -164,24 +266,54 @@ namespace {
         });
     }
 
-    void onButton(const IPointer::SButtonEvent& e, Event::SCallbackInfo& info) {
+    // a left press in a grab band starts the resize and goes nowhere else
+    bool takePress(const IPointer::SButtonEvent& e) {
         if (e.button != BTN_LEFT || e.state != WL_POINTER_BUTTON_STATE_PRESSED || g_layoutManager->dragController()->target())
-            return;
-        const auto [w, edge] = edgeAt(g_pInputManager->getMouseCoordsInternal());
-        if (!w || edge == CORNER_NONE)
-            return;
-        g_layoutManager->beginDragTarget(w->layoutTarget(), MBIND_RESIZE, sc<eRectCorner>(edge));
-        info.cancelled = true;
+            return false;
+        if (g_pInputManager->getModsFromAllKBs()) // SUPER+drag and friends stay Hyprland's
+            return false;
+        const auto AT = edgeAt(g_pInputManager->getMouseCoordsInternal());
+        if (!AT.w || AT.edge == CORNER_NONE)
+            return false;
+        clearHover();
+        g_layoutManager->beginDragTarget(AT.w->layoutTarget(), MBIND_RESIZE, sc<eRectCorner>(AT.edge));
+        return g_layoutManager->dragController()->target() != nullptr;
+    }
+
+    // CInputManager::onMouseButton runs before anything else sees a button, the event bus
+    // included: hyprbars listens there too and would also take a press on its bar, so the band
+    // that reaches into a title bar is only possible from here
+    void hkOnMouseButton(CInputManager* self, IPointer::SButtonEvent e, SP<IPointer> mouse) {
+        if (e.button == BTN_LEFT) {
+            // a new press means any release we were waiting for went missing: forget it, so the
+            // release of this press can't be swallowed
+            if (e.state == WL_POINTER_BUTTON_STATE_PRESSED && (g_ownPress = takePress(e)))
+                return;
+            if (e.state == WL_POINTER_BUTTON_STATE_RELEASED && g_ownPress) {
+                g_ownPress = false;
+                g_layoutManager->endDragTarget();
+                return;
+            }
+        }
+        reinterpret_cast<void (*)(CInputManager*, IPointer::SButtonEvent, SP<IPointer>)>(g_buttonHook->m_original)(self, e, mouse);
     }
 
     void onEnded() {
+        // the pointer may now rest in a band (or have left one) without moving
+        g_pEventLoopManager->doLater([] {
+            if (!g_layoutManager->dragController()->target())
+                showHover(edgeAt(g_pInputManager->getMouseCoordsInternal()));
+        });
+
         auto w = g_window.lock();
         g_window.reset();
         if (!validMapped(w))
             return;
         const auto MOUSE = g_pInputManager->getMouseCoordsInternal();
         const auto MON   = State::monitorState()->query().vec(MOUSE).run();
-        if (MON && MOUSE.y <= MON->m_position.y + 2) {
+        // the menu bar is the drop zone: anywhere from the top of the screen down to its bottom edge
+        // (the monitor's reserved top; 2 px when nothing reserves any)
+        if (MON && MOUSE.y <= std::max(MON->logicalBoxMinusReserved().y, MON->m_position.y + 2)) {
             const auto ADDR = std::format("0x{:x}", reinterpret_cast<uintptr_t>(w.get()));
             g_pEventLoopManager->doLater([ADDR] {
                 HyprlandAPI::invokeHyprctlCommand("eval", std::format("if orchard_snap_top then orchard_snap_top(\"{}\") end", ADDR));
@@ -191,19 +323,38 @@ namespace {
         clamp(w);
     }
 
-    // ---- fullscreen apps cover the screen again when you return to them ---------------------
-    void onActive(const PHLWINDOW& w) {
-        if (!validMapped(w) || !w->m_workspace)
+    // ---- a fullscreen app comes to the front when you pick it --------------------------------
+    // Hyprland draws the fullscreen window first and every floating window still "allowed over
+    // fullscreen" on top of it, whatever the stacking order: raising it alone changes nothing
+    // you can see. Lowering the others clears that flag (and fades them out behind it); picking
+    // one of them again lets it back over. Only real fullscreen: orchard turns maximise into a
+    // plain screen-filling floating window.
+    bool childOf(PHLWINDOW o, const PHLWINDOW& parent) {
+        for (int i = 0; i < 16 && o; ++i) {
+            o = o->backend().parent();
+            if (o == parent)
+                return true;
+        }
+        return false;
+    }
+
+    void onActive(const PHLWINDOW& w, Desktop::eFocusReason reason) {
+        // only when you pick it (click, Alt+Tab, keybind), not when focus falls back to it
+        constexpr uint32_t PICKED = Desktop::FOCUS_REASON_CLICK | Desktop::FOCUS_REASON_KEYBIND | Desktop::FOCUS_REASON_DISPATCH_FOCUSWINDOW |
+            Desktop::FOCUS_REASON_SWITCH_TO_WINDOW_SOFT | Desktop::FOCUS_REASON_SWITCH_TO_WINDOW_HARD;
+        if (!(reason & PICKED) || !validMapped(w) || !w->m_workspace || !Fullscreen::controller()->isFullscreen(w, Fullscreen::FSMODE_FULLSCREEN))
             return;
-        const auto FS = Fullscreen::controller()->getFullscreenWindow(w->m_workspace);
-        if (!FS || FS != w)
+        if (Fullscreen::controller()->getFullscreenWindow(w->m_workspace) != w)
             return;
         std::vector<PHLWINDOW> over;
         for (const auto& o : Desktop::windowState()->windows())
-            if (o != w && validMapped(o) && o->m_workspace == w->m_workspace && o->isAllowedOverFullscreen() && !(o->m_state & Desktop::View::WINDOW_STATE_PINNED))
+            if (o != w && validMapped(o) && o->m_workspace == w->m_workspace && o->isAllowedOverFullscreen() && !(o->m_state & Desktop::View::WINDOW_STATE_PINNED) &&
+                !childOf(o, w))
                 over.push_back(o);
         for (const auto& o : over)
             Desktop::windowState()->lower(o); // also clears "allowed over fullscreen" and fades it out
+        if (!over.empty())
+            showHover(edgeAt(g_pInputManager->getMouseCoordsInternal()));
     }
 
     // ---- app-requested minimise ----------------------------------------------------------------
@@ -249,8 +400,9 @@ namespace {
                 return;
             }
             const auto W = windowForX11(xwm, e->window);
-            if (!W || !usable(W) || g_layoutManager->dragController()->target())
+            if (!W || !onScreen(W) || Fullscreen::controller()->isFullscreen(W) || g_layoutManager->dragController()->target())
                 return;
+            clearHover();
             if (DIR == 8)
                 g_layoutManager->beginDragTarget(W->layoutTarget(), MBIND_MOVE, std::nullopt, true);
             else if (DIR < 8)
@@ -262,9 +414,18 @@ namespace {
 
     void* findFn(const std::string& name, const std::string& demangled) {
         for (const auto& m : HyprlandAPI::findFunctionsByName(PHANDLE, name))
-            if (m.demangled.contains(demangled))
+            if (m.demangled.starts_with(demangled))
                 return m.address;
         return nullptr;
+    }
+
+    CFunctionHook* hook(void* fn, void* replacement) {
+        if (!fn)
+            return nullptr;
+        auto* h = HyprlandAPI::createFunctionHook(PHANDLE, fn, replacement);
+        if (!h || !h->hook())
+            return nullptr;
+        return h;
     }
 }
 
@@ -279,24 +440,36 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         throw std::runtime_error("[orchard-snap] version mismatch");
     }
 
-    g_move   = Event::bus()->m_events.input.mouse.move.listen([](Vector2D, Event::SCallbackInfo&) { onMove(); });
-    g_button = Event::bus()->m_events.input.mouse.button.listen([](IPointer::SButtonEvent e, Event::SCallbackInfo& info) { onButton(e, info); });
-    g_ended  = g_layoutManager->dragController()->m_events.ended.listen([] { onEnded(); });
-    g_open   = Event::bus()->m_events.window.open.listen([](PHLWINDOW w) { watchState(w); });
-    g_active = Event::bus()->m_events.window.active.listen([](PHLWINDOW w, Desktop::eFocusReason) { onActive(w); });
+    g_move  = Event::bus()->m_events.input.mouse.move.listen([](Vector2D, Event::SCallbackInfo&) { onMove(); });
+    g_ended = g_layoutManager->dragController()->m_events.ended.listen([] { onEnded(); });
+    g_open  = Event::bus()->m_events.window.open.listen([](PHLWINDOW w) { watchState(w); });
+    g_active = Event::bus()->m_events.window.active.listen([](PHLWINDOW w, Desktop::eFocusReason reason) { onActive(w, reason); });
     for (const auto& w : Desktop::windowState()->windows())
         watchState(w);
 
-    // X11 move/resize requests: only when both functions are found, otherwise leave X11 alone
-    const auto HCM  = findFn("handleClientMessage", "CXWM::handleClientMessage");
-    g_windowForXID  = findFn("windowForXID", "CXWM::windowForXID");
-    if (HCM && g_windowForXID) {
-        g_clientMessageHook = HyprlandAPI::createFunctionHook(PHANDLE, HCM, reinterpret_cast<void*>(&hkHandleClientMessage));
-        if (!g_clientMessageHook || !g_clientMessageHook->hook())
-            g_clientMessageHook = nullptr;
-    }
+    // presses: hook the input manager; if that fails, the event bus still works, but hyprbars
+    // then also sees a press in the band over its title bar
+    g_buttonHook = hook(findFn("onMouseButton", "CInputManager::onMouseButton("), reinterpret_cast<void*>(&hkOnMouseButton));
+    if (!g_buttonHook)
+        g_button = Event::bus()->m_events.input.mouse.button.listen([](IPointer::SButtonEvent e, Event::SCallbackInfo& info) {
+            if (e.button != BTN_LEFT)
+                return;
+            if (e.state == WL_POINTER_BUTTON_STATE_PRESSED) {
+                g_ownPress     = takePress(e);
+                info.cancelled = g_ownPress;
+            } else if (e.state == WL_POINTER_BUTTON_STATE_RELEASED && g_ownPress) {
+                g_ownPress     = false;
+                info.cancelled = true;
+                g_layoutManager->endDragTarget();
+            }
+        });
 
-    return {"orchard-snap", "Mac-style window edges and drags for orchard", "orchard", "0.2"};
+    // X11 move/resize requests: only when both functions are found, otherwise leave X11 alone
+    g_windowForXID = findFn("windowForXID", "CXWM::windowForXID(");
+    if (g_windowForXID)
+        g_clientMessageHook = hook(findFn("handleClientMessage", "CXWM::handleClientMessage("), reinterpret_cast<void*>(&hkHandleClientMessage));
+
+    return {"orchard-snap", "Mac-style window edges and drags for orchard", "orchard", "0.3"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
@@ -306,6 +479,9 @@ APICALL EXPORT void PLUGIN_EXIT() {
     g_open.reset();
     g_active.reset();
     g_stateListeners.clear();
+    if (g_ownPress)
+        g_layoutManager->endDragTarget();
     if (g_hoverEdge != CORNER_NONE)
         Pointer::Cursor::overrideController->unsetOverride(Pointer::Cursor::CURSOR_OVERRIDE_WINDOW_EDGE);
+    // Hyprland removes the function hooks itself
 }
