@@ -24,6 +24,14 @@ Singleton {
 
     // ---- live client list ------------------------------------------------------------------
     function refresh() { refreshTimer.restart() }
+    // Everything floats on a Mac. A window can still end up tiled (it was on a special workspace
+    // when orchard came in, or came back from one), and Hyprland draws every floating window over
+    // every tiled one, so clicking it would never bring it to the front: float it.
+    onClientsChanged: {
+        for (const c of clients)
+            if (!c.floating && !(c.fullscreen > 0) && c.workspace && c.workspace.id > 0)
+                dispatch("hl.dsp.window.float({ action = \"enable\", window = " + sel(c.address) + " })")
+    }
     Timer { id: refreshTimer; interval: 40; onTriggered: { clientsProc.running = true; wsProc.running = true } }
     Process {
         id: clientsProc

@@ -566,8 +566,26 @@ local function sh(cmd) return hl.dsp.exec_cmd(cmd) end
 -- apps & windows
 hl.bind("ALT + tab",            global("switcherNext"))                  -- Alt+Tab app switcher
 hl.bind("ALT + SHIFT + tab",    global("switcherPrev"))
--- letting go of Alt picks the highlighted app: the switcher takes the keyboard while open and
--- watches for it (a release bind on Alt is suppressed by Hyprland once ALT+Tab has fired)
+-- Letting go of Alt picks the highlighted app. A release bind on Alt is suppressed once ALT+Tab
+-- has fired, and the switcher's own key handler misses a quick tap (Alt is up before its layer
+-- has the keyboard), so watch the raw keys here: Tab pressed while Alt is down arms it, Alt going
+-- up commits. Commit does nothing when the switcher isn't open.
+do
+    local ALT_L, ALT_R, TAB = 64, 108, 23   -- xkb keycodes
+    local alt_down, armed = 0, false
+    hl.on("input.keyboard.key", function(code, _, state)
+        if code == ALT_L or code == ALT_R then
+            if state == 1 then alt_down = alt_down + 1 return end
+            alt_down = math.max(0, alt_down - 1)
+            if alt_down == 0 and armed then
+                armed = false
+                hl.dispatch(global("switcherCommit"))
+            end
+        elseif code == TAB and state == 1 and alt_down > 0 then
+            armed = true
+        end
+    end)
+end
 hl.bind("ALT + escape",         global("switcherCancel"))
 hl.bind("ALT + F4",             hl.dsp.window.close())                   -- Alt+F4 close window
 hl.bind("CTRL + SHIFT + escape", global("forceQuit"))                    -- Ctrl+Shift+Esc Force Quit
