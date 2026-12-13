@@ -454,7 +454,18 @@ if exists(PLUGIN_DIR .. "hyprbars.so") and pcall(hl.plugin.load, PLUGIN_DIR .. "
         icon_on_hover              = true,
         inactive_button_color      = dark and "rgb(4b4b4d)" or "rgb(d1d1d1)",
         on_double_click            = [[hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximized" })']],   -- becomes a Mac zoom (window.fullscreen hook)
+        bar_blur                   = true,   -- only bars with a translucent colour blur (the glass ones below)
     } } })
+    -- glass apps (Terminal, hearth): the bar takes the body's translucent colour, so bar + body are one slab
+    local solid = false
+    do
+        local sf = io.open((os.getenv("XDG_CONFIG_HOME") or (HOME .. "/.config")) .. "/orchard/settings.json")
+        if sf then solid = (sf:read("a") or ""):find('"reduceTransparency"%s*:%s*true') ~= nil; sf:close() end
+    end
+    if not solid then
+        hl.window_rule({ name = "bars-glass-apps", match = { class = "^(kitty|dev\\.hearth\\.Hearth)$" },
+            ["hyprbars:bar_color"] = dark and "rgba(1e1e1ec7)" or "rgba(ffffffc7)" })
+    end
     -- traffic lights, left to right: close · minimise · full screen
     local function button(color, icon, action)
         hl.plugin.hyprbars.add_button({ bg_color = color, fg_color = "rgba(00000099)", size = 12, icon = icon, action = action })
@@ -538,6 +549,8 @@ do
             match = { class = "^(org.quickshell|quickshell)$", title = "^(System Settings|About .*)$" } })
         hl.window_rule({ name = "orchard-glass-windows-preset", tag = "+hyprglass_preset_orchard-window",
             match = { class = "^(org.quickshell|quickshell)$", title = "^(System Settings|About .*)$" } })
+        -- Terminal and hearth (hyprbars title bar) stay on Hyprland's blur: hyprglass on a window
+        -- with a hyprbars bar drew a dark band under the bar (12-13), so only bar-less windows here
     end
 end
 

@@ -4,6 +4,10 @@ All notable changes to this project are listed here ([Keep a Changelog](https://
 
 ## [Unreleased]
 
+- Terminal is glass: kitty at 78 % with a compositor blur (`background_blur`: kitty 0.51 and GTK
+  4.24 speak ext-background-effect, and an app that asks for no region gets no blur from
+  Hyprland 0.57) and a matching translucent title bar (hyprbars `bar_blur`). Reduce Transparency
+  keeps it solid. hyprglass stays off windows with a hyprbars bar (it drew a dark band under it).
 - Optional real refraction via the hyprglass plugin (`orchard glass on|off|stats`, or System
   Settings → Appearance → Liquid Glass refraction): built pinned to your Hyprland on first use,
   glass on the shell's layers and on orchard's own windows; the shell's rim steps back while it
