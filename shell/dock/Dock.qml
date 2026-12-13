@@ -70,7 +70,7 @@ PanelWindow {
         for (const id of [Apps.defaultBrowser, "org.gnome.Nautilus.never", "orchard:terminal", "code", "dev.zed.Zed", "obsidian",
                           "discord", "vesktop", "spotify", "spotify-launcher", "org.gnome.TextEditor", "org.kde.kate"]) {
             if (!id || ids.includes(id)) continue
-            if (id.startsWith("orchard:") || DesktopEntries.byId(id)) ids.push(id)
+            if (id.startsWith("orchard:") || Apps.byId(id)) ids.push(id)
         }
         ids.push("orchard:settings")
         return ids
@@ -83,7 +83,7 @@ PanelWindow {
         if (id.startsWith("orchard:")) return false
         const e = Apps.entryFor(cls)
         if (e && e.id === id) return true
-        const de = DesktopEntries.byId(id)
+        const de = Apps.byId(id)
         return !!de && !!de.startupClass && de.startupClass.toLowerCase() === cls.toLowerCase()
     }
     function computeItems() {
@@ -156,7 +156,7 @@ PanelWindow {
         if (it.id === "orchard:settings") return Apps.icon("preferences-system")
         if (it.id === "orchard:terminal") return Apps.icon("utilities-terminal")
         if (it.cls) return Apps.iconFor(it.cls)
-        const e = DesktopEntries.byId(it.id)
+        const e = Apps.byId(it.id)
         return e ? Apps.entryIcon(e) : Apps.icon(it.id)
     }
     function nameOf(it) {
@@ -165,7 +165,7 @@ PanelWindow {
         if (it.id === "orchard:settings") return "System Settings"
         if (it.id === "orchard:terminal") return "Terminal"
         if (it.cls) return Apps.nameFor(it.cls)
-        const e = DesktopEntries.byId(it.id)
+        const e = Apps.byId(it.id)
         return e ? e.name : it.id
     }
     function open(it, tile) {
@@ -175,7 +175,7 @@ PanelWindow {
         else if (it.id === "orchard:terminal") Wm.exec(Shell.bin + "orchard-term")
         else if (it.id === "orchard:launchpad") { tile.stopBounce(); Shell.toggleLaunchpad() }
         else if (it.id === "orchard:settings") { tile.stopBounce(); Shell.openSettings("") }
-        else Apps.launch(DesktopEntries.byId(it.id))
+        else Apps.launch(Apps.byId(it.id))
     }
     function pin(id, on) {
         let p = pins.slice()
@@ -322,7 +322,7 @@ PanelWindow {
             m.push({ text: "Hide", action: () => Wm.hideApp(it.cls) })
             if (it.id !== "orchard:finder") m.push({ text: "Quit", action: () => Wm.quitApp(it.cls) })
         } else if (!special) {
-            m.push({ text: "Open", action: () => Apps.launch(DesktopEntries.byId(it.id)) })
+            m.push({ text: "Open", action: () => Apps.launch(Apps.byId(it.id)) })
         } else if (it.id === "orchard:finder") {
             m.push({ text: "New Finder Window", action: () => Apps.openFinder(Settings.home) })
         }

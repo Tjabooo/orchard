@@ -13,6 +13,7 @@ Item {
         function forceQuit(): void { Shell.closeAll(); Shell.forceQuitOpen = true }
         function settings(pane: string): void { Shell.openSettings(pane) }
         function about(): void { Shell.openAbout("") }
+        function launch(id: string): void { Apps.launchId(id) }
         function controlCenter(): void { Shell.togglePopup("cc", Shell.mainScreen, 0, 99999) }
         function notifications(): void { Shell.togglePopup("nc", Shell.mainScreen, 0, 99999) }
         function confirm(kind: string): void { Shell.confirm(kind) }

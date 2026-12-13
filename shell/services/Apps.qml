@@ -27,9 +27,20 @@ Singleton {
     }
     readonly property var settingsApp: ({ id: "orchard:settings", name: "System Settings", icon: "preferences-system" })
 
+    // Some apps register a hidden helper entry under their own window class (T3 Code writes a
+    // NoDisplay URL handler "com.t3tools.T3Code.desktop" on every start). Launching that helper
+    // skips the real launcher's env and flags, so a hidden entry resolves to the visible entry
+    // that claims its id as StartupWMClass, when there is one.
+    function visible(e) {
+        if (!e || !e.noDisplay) return e
+        const id = e.id.toLowerCase()
+        return all.find(a => a.startupClass && a.startupClass.toLowerCase() === id) ?? e
+    }
+    function byId(id) { return visible(DesktopEntries.byId(id)) }
+
     function pick(ids) {
         for (const id of ids) {
-            const e = DesktopEntries.byId(id)
+            const e = byId(id)
             if (e) return e
         }
         return null
@@ -41,8 +52,8 @@ Singleton {
         if (!cls) return null
         if (isWrapper(cls)) return wrappedEntry(cls)
         if (_cache[cls] !== undefined) return _cache[cls]
-        let e = DesktopEntries.byId(cls) || DesktopEntries.byId(cls.toLowerCase())
-            || DesktopEntries.heuristicLookup(cls)
+        let e = byId(cls) || byId(cls.toLowerCase())
+            || visible(DesktopEntries.heuristicLookup(cls))
         _cache[cls] = e || null
         return _cache[cls]
     }
@@ -114,7 +125,7 @@ Singleton {
     // Launch through Hyprland so window rules and the session environment apply.
     function launch(e) {
         if (!e) return
-        if (typeof e === "string") e = DesktopEntries.byId(e)
+        e = typeof e === "string" ? byId(e) : visible(e)
         if (!e) return
         const cmd = e.command.map(a => "'" + String(a).replace(/'/g, "'\\''") + "'").join(" ")
         Wm.exec(e.workingDirectory ? "cd '" + e.workingDirectory + "' && " + cmd : cmd)
@@ -123,7 +134,7 @@ Singleton {
     function launchId(id) {
         if (id === "orchard:settings") { Shell.openSettings(""); return }
         if (id === "orchard:launchpad") { Shell.toggleLaunchpad(); return }
-        launch(DesktopEntries.byId(id))
+        launch(byId(id))
     }
     // Finder = the default file manager, launched directly: xdg-open hands URIs like trash:///
     // to whatever claims the scheme (often nobody, so the browser).
@@ -141,7 +152,7 @@ Singleton {
 
     // Open the app of a window class (Dock click on a pinned app that isn't running).
     function openOrActivate(id) {
-        const e = DesktopEntries.byId(id)
+        const e = byId(id)
         const cls = e ? (e.startupClass || e.id) : id
         if (Wm.activateApp(cls)) return
         const running = Wm.runningClasses.find(c => entryFor(c) && e && entryFor(c).id === e.id)
