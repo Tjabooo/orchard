@@ -311,6 +311,18 @@ PanelWindow {
             if (m.length) m.push({ sep: true })
         }
         const special = it.id.startsWith("orchard:")
+        // App items, like a Mac app's own Dock menu: "New Window" opens another instance of a
+        // running app, then the .desktop file's own actions (New Private Window, ...).
+        const entry = special ? null : Apps.byId(it.id)
+        const acts = entry && entry.actions ? Array.from(entry.actions) : []
+        const app = []
+        if (it.cls && it.id === "orchard:terminal")
+            app.push({ text: "New Window", action: () => Wm.exec(Shell.bin + "orchard-term") })
+        else if (it.cls && entry && !acts.some(a => /^new (os )?window$/i.test(a.name)))
+            app.push({ text: "New Window", action: () => Apps.launch(entry) })
+        for (const a of acts)
+            app.push({ text: a.name, action: () => Wm.exec(a.command.map(x => "'" + String(x).replace(/'/g, "'\\''") + "'").join(" ")) })
+        if (app.length) { for (const x of app) m.push(x); m.push({ sep: true }) }
         m.push({ text: "Options", submenu: [
             { text: it.pinned ? "Remove from Dock" : "Keep in Dock", enabled: it.id !== "orchard:finder", action: () => dock.pin(it.id, !it.pinned) },
             { text: "Open at Login", enabled: false },
