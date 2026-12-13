@@ -368,7 +368,17 @@ for t in cfg.get("template", []):
         print(f"{src}\t{dst}")
 PY
 }
-spice_dir() { command -v spicetify >/dev/null && dirname "$(spicetify -c 2>/dev/null)"; }
+# spicetify usually lives in ~/.local/bin or ~/.spicetify, which aren't in PATH when Hyprland,
+# Quickshell or an SSH session start us: find it there too, or Spotify is silently skipped.
+spice_bin() {
+    local p
+    for p in "$(type -P spicetify 2>/dev/null)" "$HOME/.local/bin/spicetify" "$HOME/.spicetify/spicetify"; do
+        [[ -n "$p" && -x "$p" ]] && { echo "$p"; return 0; }
+    done
+    return 1
+}
+spicetify() { local b; b="$(spice_bin)" || return 127; "$b" "$@"; }
+spice_dir() { spice_bin >/dev/null && dirname "$(spicetify -c 2>/dev/null)"; }
 spice_get() { spicetify -n config "$1" 2>/dev/null | tail -1; }
 
 apps_look_backup() {
@@ -401,6 +411,10 @@ apps_look_apply() {
             printf 'current_theme\t%s\ncolor_scheme\t%s\n' "$(spice_get current_theme)" "$(spice_get color_scheme)" > "$AL/saved/spicetify"
         fi
         date -Is > "$AL/saved/active"
+    fi
+    # saved without Spotify (spicetify wasn't found then): remember its theme now, before we change it
+    if [[ ! -f "$AL/saved/spicetify" && -n "$(spice_dir || true)" && "$(spice_get current_theme)" != Orchard ]]; then
+        printf 'current_theme\t%s\ncolor_scheme\t%s\n' "$(spice_get current_theme)" "$(spice_get color_scheme)" > "$AL/saved/spicetify"
     fi
     # pattern: Vivaldi, Discord, terminal colours
     if [[ -n "$pat" ]]; then
