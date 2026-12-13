@@ -57,12 +57,12 @@ Singleton {
         onLoadFailed: root.glassPlugin = false
     }
     readonly property color menu:        solid ? (dark ? "#2a2a2c" : "#ececec")
-                                               : (dark ? Qt.rgba(0.12, 0.12, 0.13, 0.56) : Qt.rgba(0.97, 0.97, 0.98, 0.60))
+                                               : (dark ? Qt.rgba(0.12, 0.12, 0.13, glassPlugin ? 0.40 : 0.56) : Qt.rgba(0.97, 0.97, 0.98, glassPlugin ? 0.45 : 0.60))
     readonly property color popover:     solid ? (dark ? "#2a2a2c" : "#f0f0f0")
-                                               : (dark ? Qt.rgba(0.11, 0.11, 0.12, 0.50) : Qt.rgba(0.96, 0.96, 0.97, 0.52))
+                                               : (dark ? Qt.rgba(0.11, 0.11, 0.12, glassPlugin ? 0.36 : 0.50) : Qt.rgba(0.96, 0.96, 0.97, glassPlugin ? 0.40 : 0.52))
     readonly property color hud:         dark ? Qt.rgba(0.10, 0.10, 0.11, 0.62) : Qt.rgba(0.97, 0.97, 0.98, 0.66)
     readonly property color dock:        solid ? (dark ? "#323234" : "#e6e6e6")
-                                               : (dark ? Qt.rgba(0.17, 0.17, 0.18, 0.28) : Qt.rgba(1, 1, 1, 0.20))
+                                               : (dark ? Qt.rgba(0.17, 0.17, 0.18, glassPlugin ? 0.13 : 0.28) : Qt.rgba(1, 1, 1, glassPlugin ? 0.13 : 0.20))
     readonly property color module:      dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.55)
     readonly property color moduleHover: dark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.75)
     readonly property color fill:        dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.05)
@@ -79,7 +79,7 @@ Singleton {
     // Liquid Glass windows (System Settings, About): translucent body Hyprland blurs, with a
     // floating glass sidebar on top
     readonly property color windowGlass: solid ? window
-                                               : (dark ? Qt.rgba(0.11, 0.11, 0.12, 0.80) : Qt.rgba(0.985, 0.985, 0.99, 0.82))
+                                               : (dark ? Qt.rgba(0.11, 0.11, 0.12, glassPlugin ? 0.58 : 0.80) : Qt.rgba(0.985, 0.985, 0.99, glassPlugin ? 0.62 : 0.82))
     readonly property color sidebarGlass: solid ? sidebar
                                                 : (dark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(1, 1, 1, 0.50))
     readonly property color group:       dark ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.035)

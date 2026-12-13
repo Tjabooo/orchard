@@ -32,6 +32,9 @@ PanelWindow {
     exclusionMode: ExclusionMode.Normal
     color: "transparent"
     WlrLayershell.namespace: "orchard-dock"
+    // the glass goes exactly on the Dock's shape (not its shadow): Hyprland's blur and hyprglass's
+    // refraction both read this region
+    BackgroundEffect.blurRegion: Region { item: glass; radius: glass.radius }
     // over a fullscreen game only while you're tabbed out of it
     readonly property bool overGame: Wm.fullscreenBehind(modelData)
     WlrLayershell.layer: overGame ? WlrLayer.Overlay : WlrLayer.Top
