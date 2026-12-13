@@ -4,6 +4,10 @@ All notable changes to this project are listed here ([Keep a Changelog](https://
 
 ## [Unreleased]
 
+- Optional real refraction via the hyprglass plugin (`orchard glass on|off|stats`, or System
+  Settings → Appearance → Liquid Glass refraction): built pinned to your Hyprland on first use,
+  glass on the shell's layers and on orchard's own windows; the shell's rim steps back while it
+  runs. System Settings and About This Mac are glass windows now, with Tahoe's floating sidebar.
 - Liquid Glass: menus, popovers, notifications and the Dock get a specular rim (lit from the top
   left and the opposite corner), a lens band along the edge and a faint sheen, from one static
   shader (`widgets/Glass.qml`, no texture reads, nothing animates). Clearer tints and blur

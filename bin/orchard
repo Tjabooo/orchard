@@ -10,6 +10,8 @@
 #   orchard sound <name>                       UI sound (screenshot, trash, volume, alert, login)
 #   orchard quit-app                           close every window of the frontmost app
 #   orchard build-plugins                      build hyprbars (title bars) for the running Hyprland
+#   orchard glass build|on|off|status|stats    Liquid Glass refraction via the hyprglass plugin
+#                                               (opt-in; stats = GPU time per stage)
 #   orchard gather                             one Space per screen: pull every window onto it
 #   orchard fit                                (gather, then) pull floating windows back inside the usable area
 #                                               (below the menu bar, above the Dock); shrink to 80 %
@@ -134,6 +136,39 @@ build_plugins() { # hyprbars (hyprwm/hyprland-plugins, pinned for this Hyprland)
         && mv -f "$out/.orchard-snap.so.new" "$out/orchard-snap.so" \
         && echo "built orchard-snap → $out/orchard-snap.so"
     echo "takes effect on the next Hyprland reload"
+}
+
+glass() { # hyprglass (hyprnux/hyprglass): real refraction on the shell's glass layers, opt-in
+    local out="${XDG_DATA_HOME:-$HOME/.local/share}/orchard/plugins"
+    local flag="${XDG_CONFIG_HOME:-$HOME/.config}/orchard/glass-plugin"
+    case "${1:-status}" in
+    build)
+        local src="${XDG_CACHE_HOME:-$HOME/.cache}/orchard/hyprglass" commit pin ver
+        commit="$(Hyprland --version 2>/dev/null | sed -nE 's/.* at commit ([0-9a-f]+).*/\1/p' | head -1)"
+        [[ -n "$commit" ]] || { echo "orchard: can't read the Hyprland version" >&2; return 1; }
+        if [[ -d "$src/.git" ]]; then git -C "$src" fetch -q origin; else git clone -q https://github.com/hyprnux/hyprglass "$src"; fi
+        git -C "$src" checkout -q origin/HEAD -- hyprpm.toml 2>/dev/null || true
+        pin="$(grep -F "\"$commit\"" "$src/hyprpm.toml" | head -1 | sed -E 's/.*", "([0-9a-f]+)".*/\1/')"
+        [[ -n "$pin" ]] || { echo "orchard: hyprglass has no release for Hyprland $commit yet" >&2; return 1; }
+        git -C "$src" fetch -q origin "$pin" 2>/dev/null || true
+        git -C "$src" checkout -q --detach "$pin"
+        ver="$(git -C "$src" describe --tags 2>/dev/null | sed 's/^v//' | tr -cd 'A-Za-z0-9._+-')"
+        nice -n 10 make -C "$src" -j4 HYPRGLASS_VERSION="${ver:-pinned}" >/dev/null
+        # never write into a loaded plugin: copy to a new file, rename it over
+        mkdir -p "$out" && install -m755 "$src/hyprglass.so" "$out/.hyprglass.so.new" && mv -f "$out/.hyprglass.so.new" "$out/hyprglass.so"
+        echo "built hyprglass ${ver:-$pin} → $out/hyprglass.so (orchard glass on to try it)" ;;
+    on)
+        [[ -f "$out/hyprglass.so" ]] || glass build || return 1
+        mkdir -p "${flag%/*}" && : >"$flag" && hyprctl reload >/dev/null; ipc glassPlugin; hyprctl configerrors ;;
+    off)
+        rm -f "$flag" && hyprctl reload >/dev/null; ipc glassPlugin; hyprctl configerrors ;;
+    status)
+        [[ -f "$flag" ]] && echo "glass plugin: on (flag)" || echo "glass plugin: off"
+        hyprctl hyprglass status 2>/dev/null || true ;;
+    stats)
+        hyprctl hyprglass stats ;;
+    *) echo "orchard glass build|on|off|status|stats" >&2; return 1 ;;
+    esac
 }
 
 lock() {
@@ -547,6 +582,7 @@ case "$cmd" in
     fit)        gather; fit ;;
     gather)     gather ;;
     build-plugins) build_plugins ;;
+    glass)      glass "$@" ;;
     look-apply) look_apply ;;
     windows)    windows "$1" ;;
     find)       find_files "$*" ;;

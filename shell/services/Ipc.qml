@@ -8,6 +8,7 @@ Item {
     IpcHandler {
         target: "shell"
         function spotlight(): void { Shell.toggleSpotlight() }
+        function glassPlugin(): void { Theme.refreshGlassPlugin() }
         function launchpad(): void { Shell.toggleLaunchpad() }
         function mission(): void { Shell.toggleMission() }
         function forceQuit(): void { Shell.closeAll(); Shell.forceQuitOpen = true }

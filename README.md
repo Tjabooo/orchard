@@ -179,6 +179,24 @@ skipped. Log: `~/.local/state/orchard/app-looks/log`.
 - **`hypr/orchard.lua`** is the Hyprland config for orchard mode; `bin/orchard` holds the helpers it
   and the shell call (window placement, screenshots, lock, appearance, power).
 
+## Liquid Glass refraction (optional)
+
+The glass works out of the box: Hyprland blurs what is behind each panel and a static shader
+draws the rim, lens band and sheen. For real refraction (the background bending at the edges,
+coloured fringes) orchard can use the [hyprglass](https://github.com/hyprnux/hyprglass) plugin:
+System Settings → Appearance → Liquid Glass refraction, or
+
+```sh
+orchard glass on       # builds the hyprglass release pinned for your Hyprland on first use
+orchard glass stats    # GPU time per stage
+orchard glass off
+```
+
+It covers the menus, popovers, notifications, Spotlight, the Dock, System Settings and About This
+Mac, and only while orchard is the active rice. Measured on an RX 9070 XT at 1440p 240 Hz with a
+window redrawing under the Dock: about 36 µs of GPU time per frame, no change in GPU load, power
+or compositor CPU beyond run-to-run noise.
+
 ## Limitations
 
 - No server-side title bars: apps that draw their own decorations (GTK/libadwaita, Electron with

@@ -51,26 +51,27 @@ FloatingWindow {
     property string filter: ""
 
     Rectangle {
+        id: body
         anchors.fill: parent
         radius: Theme.windowRadius
-        color: Theme.window
+        color: Theme.windowGlass
         clip: true
 
-        // ---- sidebar ----------------------------------------------------------------------
+        // ---- sidebar: a floating Liquid Glass pane inside the window (Tahoe) -----------------
         Rectangle {
             id: sidebar
-            width: 230; height: parent.height
-            color: Theme.sidebar
-            radius: Theme.windowRadius
-            Rectangle { anchors.right: parent.right; width: parent.radius; height: parent.height; color: parent.color }
-            Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.separator }
+            x: 8; y: 8
+            width: 222; height: parent.height - 16
+            color: Theme.sidebarGlass
+            radius: Theme.windowRadius - 4
+            Glass { anchors.fill: parent; radius: parent.radius; band: 10 }
 
             MouseArea {
-                width: parent.width; height: 48
+                width: parent.width; height: 40
                 onPressed: win.contentItem.Window.window.startSystemMove()
             }
             TrafficLights {
-                x: 20; y: 18
+                x: 12; y: 12
                 active: !!Hyprland.activeToplevel && Hyprland.activeToplevel.title === win.title
                 canZoom: false
                 onCloseClicked: Shell.settingsOpen = false
@@ -94,7 +95,7 @@ FloatingWindow {
 
             Flickable {
                 x: 10; y: 90
-                width: parent.width - 20; height: parent.height - 96
+                width: parent.width - 20; height: parent.height - 98
                 contentHeight: side.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -202,6 +203,9 @@ FloatingWindow {
                 }
             }
         }
+
+        // the window's own glass edge (under the pop-up menus, which bring their own)
+        Glass { anchors.fill: parent; radius: parent.radius }
 
         // in-window pop-up menus
         MouseArea {
@@ -436,8 +440,14 @@ FloatingWindow {
                         }
                     }
                 }
-                SRow { label: "Reduce transparency"; last: true
+                SRow { label: "Reduce transparency"
                     MacSwitch { checked: Settings.s.reduceTransparency; onToggled: v => Settings.s.reduceTransparency = v } }
+                // hyprglass: real refraction behind the glass (a compositor plugin, built on first use)
+                SRow { label: "Liquid Glass refraction"; last: true
+                    MacSwitch {
+                        checked: Theme.glassPlugin
+                        onToggled: v => Quickshell.execDetached([Quickshell.shellDir + "/../bin/orchard", "glass", v ? "on" : "off"])
+                    } }
             }
             SGroup {
                 title: "Menu Bar"

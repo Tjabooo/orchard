@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
 // macOS Tahoe look: system colours, materials (glass), type and metrics.
 Singleton {
@@ -44,6 +45,17 @@ Singleton {
     // Hyprland blurs everything behind these layers; the fill only tints the glass and
     // widgets/Glass.qml adds the Liquid Glass rim + lens band on top.
     readonly property bool solid: Settings.s.reduceTransparency
+    // hyprglass (`orchard glass on`) bends the light behind the layers: the shell's own rim
+    // steps back so the two don't stack
+    property bool glassPlugin: false
+    function refreshGlassPlugin() { glassFlag.reload() }
+    FileView {
+        id: glassFlag
+        path: Settings.configDir + "/glass-plugin"
+        printErrors: false
+        onLoaded: root.glassPlugin = true
+        onLoadFailed: root.glassPlugin = false
+    }
     readonly property color menu:        solid ? (dark ? "#2a2a2c" : "#ececec")
                                                : (dark ? Qt.rgba(0.12, 0.12, 0.13, 0.56) : Qt.rgba(0.97, 0.97, 0.98, 0.60))
     readonly property color popover:     solid ? (dark ? "#2a2a2c" : "#f0f0f0")
@@ -64,6 +76,12 @@ Singleton {
     // windows (System Settings, About This Mac, dialogs)
     readonly property color window:      dark ? "#1e1e1e" : "#ffffff"
     readonly property color sidebar:     dark ? Qt.rgba(0.16, 0.16, 0.17, 0.80) : Qt.rgba(0.93, 0.93, 0.94, 0.80)
+    // Liquid Glass windows (System Settings, About): translucent body Hyprland blurs, with a
+    // floating glass sidebar on top
+    readonly property color windowGlass: solid ? window
+                                               : (dark ? Qt.rgba(0.11, 0.11, 0.12, 0.80) : Qt.rgba(0.985, 0.985, 0.99, 0.82))
+    readonly property color sidebarGlass: solid ? sidebar
+                                                : (dark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(1, 1, 1, 0.50))
     readonly property color group:       dark ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.035)
     readonly property color groupBorder: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.06)
     readonly property color control:     dark ? Qt.rgba(1, 1, 1, 0.16) : "#ffffff"

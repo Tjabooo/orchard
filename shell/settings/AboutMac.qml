@@ -47,9 +47,8 @@ FloatingWindow {
     Rectangle {
         anchors.fill: parent
         radius: Theme.windowRadius
-        color: Theme.window
-        border.width: 1
-        border.color: Theme.rim
+        color: Theme.windowGlass
+        Glass { anchors.fill: parent; radius: parent.radius; z: 100 }
 
         MouseArea { anchors.fill: parent; onPressed: win.contentItem.Window.window.startSystemMove() }
         TrafficLights {
