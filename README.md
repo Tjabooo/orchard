@@ -171,7 +171,8 @@ skipped. Log: `~/.local/state/orchard/app-looks/log`.
   for the current boot only (a `/dev/null` link in `$XDG_RUNTIME_DIR/systemd/user.control`, which
   also beats units in `~/.config/systemd/user`), reloads Hyprland and starts the
   rice's systemd target. Your desktop's other services (clipboard, polkit agent, VPN, …) keep
-  running. Switching back restores the snapshot and unmasks.
+  running. Switching back restores the snapshot, unmasks, and runs `default_enter` from
+  `rice.conf` (for what your config only starts at login, since a reload never fires `hyprland.start`).
 - **The shell** (`shell/`) is one Quickshell config: layer-shell surfaces for the bar, Dock, popovers
   and overlays, normal windows for System Settings and About This Mac. It reads window state from
   Hyprland's event socket and talks back with Lua dispatchers.

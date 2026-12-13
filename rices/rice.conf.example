@@ -11,3 +11,8 @@ default_target=
 # the units of your desktop that draw things orchard replaces (bar, notifications,
 # wallpaper, idle/lock). They are masked for the current boot only while orchard runs.
 replace_units="waybar.service dunst.service mako.service swaync.service hyprpaper.service hypridle.service"
+
+# a command run after switching back to your desktop, for what your hyprland.lua starts only in
+# hyprland.start (e.g. a plain `swaybg` wallpaper): a reload never fires that, and if Hyprland
+# started while orchard was active it never ran. Make it a no-op when the thing already runs.
+default_enter=

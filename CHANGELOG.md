@@ -7,6 +7,9 @@ All notable changes to this project are listed here ([Keep a Changelog](https://
 - One Space per screen: `orchard gather` (runs at start) pulls windows from a screen's other
   workspaces onto the one it shows; Super+1…9 / Ctrl+Super+arrows / sideways swipes are gone, so
   switching apps never hops workspaces. Restored windows go back to their own Space and screen.
+- `rice.conf` `default_enter`: a command run after switching back to your own desktop. Things your
+  `hyprland.lua` starts only in `hyprland.start` (a plain `swaybg` wallpaper) never came back,
+  because a reload doesn't fire it and a login into orchard never ran it.
 
 ### Added
 
