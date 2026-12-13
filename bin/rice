@@ -154,9 +154,11 @@ session_start() { # name: Hyprland just started with this rice active
 
 switch_to() {
     local to="$1" from
+    # one switch at a time: a second one (menu + shortcut, or a script) waits for the first
+    mkdir -p "$STATE_DIR"; exec 9>"$STATE_DIR/.switch.lock"; flock -w 120 9 || true
     from="$(active)"
     is_default "$to" && to=default
-    if [[ "$to" == "$from" ]]; then say "already on $(label "$to")"; return 0; fi
+    if [[ "$to" == "$from" ]]; then flock -u 9; say "already on $(label "$to")"; return 0; fi
     if [[ "$to" != default && ! -f "$(rice_file "$to")" ]]; then say "unknown rice: $to (see: rice list)"; exit 1; fi
     check_hook || { say "the hook is missing from $HYPR; run: rice hook install"; exit 1; }
 
@@ -195,6 +197,7 @@ switch_to() {
         [[ -n "$enter" ]] && { $enter || true; }
     fi
     hyprctl configerrors 2>/dev/null | grep -v '^$' | head -5 >&2 || true
+    flock -u 9   # released here: background helpers started above inherit fd 9
     say "now on $(label "$to")"
 }
 

@@ -49,7 +49,10 @@ PanelWindow {
     }
     onWallpaperChanged: {
         const target = flip ? imgA : imgB
-        target.source = wallpaper
+        // the hidden image may already hold this picture (dark -> light -> dark): then no
+        // status change fires, so flip to it here
+        if (target.source == wallpaper && target.status === Image.Ready) { flip = !flip; sampler.go() }
+        else target.source = wallpaper
     }
     Component.onCompleted: { imgA.source = wallpaper; sampler.go() }
     Connections {

@@ -168,7 +168,12 @@ Singleton {
             }
         }
     }
-    function switchRice() { Quickshell.execDetached([bin + "rice", "switch", otherRice]) }
+    // rice runs from Hyprland, not from here: the switch stops orchard-session.target, which kills
+    // everything in this service's cgroup (a detached child too), so rice died half-way through
+    function switchRice() {
+        const cmd = "'" + bin + "rice' switch '" + otherRice + "'"
+        Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.exec_cmd(" + JSON.stringify(cmd) + ")"])
+    }
 
     // ---- sounds ----------------------------------------------------------------------------
     function sound(name) {

@@ -4,6 +4,11 @@ All notable changes to this project are listed here ([Keep a Changelog](https://
 
 ## [Unreleased]
 
+- Fixed: "Switch to …" in the Apple menu stopped half-way (your own desktop came up without its
+  bar and `rice` still said orchard). The shell ran `rice` itself, and stopping
+  orchard-session.target killed it along with the shell; it runs from Hyprland now.
+- Fixed: the wallpaper stayed on the old day/night picture after a second Light/Dark change.
+- `rice switch` takes a lock, so two switches at once (menu plus shortcut) wait for each other.
 - Terminal is glass: kitty at 78 % with a compositor blur (`background_blur`: kitty 0.51 and GTK
   4.24 speak ext-background-effect, and an app that asks for no region gets no blur from
   Hyprland 0.57) and a matching translucent title bar (hyprbars `bar_blur`). Reduce Transparency
