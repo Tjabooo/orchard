@@ -176,7 +176,10 @@ PanelWindow {
         }
 
         Repeater {
-            model: win.wins
+            // no tiles while closed: each tile streams its window (ScreencopyView live), and the
+            // client list is rebuilt on every focus change, so hidden tiles re-captured every window
+            // on every click (Hyprland reports each as a screencast)
+            model: win.visible ? win.wins : []
             Item {
                 id: tile
                 required property var modelData
