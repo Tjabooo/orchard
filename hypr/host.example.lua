@@ -23,6 +23,8 @@ return {
     env = {},
 
     cursor_size = 24,
+    -- Liquid Glass (hyprglass) blur strength, 1 = default; lower = clearer glass
+    -- glass_blur = 1,
 
     -- class regex of apps that draw their own window buttons (no Mac title bar for them)
     -- no_title_bar = "^(myapp|otherapp)$",

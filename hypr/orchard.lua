@@ -513,6 +513,10 @@ do
     local flag = (os.getenv("XDG_CONFIG_HOME") or (HOME .. "/.config")) .. "/orchard/glass-plugin"
     if exists(glass_so) and exists(flag) and pcall(hl.plugin.load, glass_so) and hl.plugin.hyprglass then
         local hg = hl.plugin.hyprglass
+        -- host.glass_blur scales every blur below (1 = as tuned on a 1x desktop screen)
+        local gb = tonumber(host.glass_blur) or 1
+        local function blur(s) return s * gb end
+        local function iters(n) return math.max(1, math.floor(n * gb + 0.5)) end
         local mf = io.open((os.getenv("XDG_STATE_HOME") or (HOME .. "/.local/state")) .. "/orchard/appearance")
         local dark = mf and mf:read("l") == "dark"
         if mf then mf:close() end
@@ -527,8 +531,8 @@ do
         -- bend, the coloured edge and the blur behind, and stays out of the colour
         hg.preset("orchard", {
             tint_color           = 0x00000000,
-            blur_strength        = 0.8,          -- light frost: a heavy blur leaves nothing to bend
-            blur_iterations      = 2,
+            blur_strength        = blur(0.8),    -- light frost: a heavy blur leaves nothing to bend
+            blur_iterations      = iters(2),
             refraction_strength  = 1.0,
             refraction_spread    = 0.6,
             chromatic_aberration = 0.5,
@@ -537,14 +541,14 @@ do
             lens_distortion      = 0.5,
             edge_thickness_px    = 24,
         })
-        hg.preset("orchard-dock", { inherits = "orchard", edge_thickness_px = 30, blur_strength = 0.4 })
+        hg.preset("orchard-dock", { inherits = "orchard", edge_thickness_px = 30, blur_strength = blur(0.4) })
         -- same cut-offs as the blur layer rules above: shadows stay out of the glass
         hg.layer("orchard-popup",   { mask_threshold = 0.3 })
         hg.layer("orchard-banner",  { mask_threshold = 0.3 })
         hg.layer("orchard-dock",    { mask_mode = "region", preset = "orchard-dock" })   -- BackgroundEffect in Dock.qml
         hg.layer("orchard-overlay", { mask_threshold = 0.28 })
         -- orchard's own windows (System Settings, About This Mac) are glass too
-        hg.preset("orchard-window", { inherits = "orchard", blur_strength = 1.6, blur_iterations = 3, edge_thickness_px = 30 })
+        hg.preset("orchard-window", { inherits = "orchard", blur_strength = blur(1.6), blur_iterations = iters(3), edge_thickness_px = 30 })
         hl.window_rule({ name = "orchard-glass-windows", tag = "+hyprglass_enabled",
             match = { class = "^(org.quickshell|quickshell)$", title = "^(System Settings|About .*)$" } })
         hl.window_rule({ name = "orchard-glass-windows-preset", tag = "+hyprglass_preset_orchard-window",
