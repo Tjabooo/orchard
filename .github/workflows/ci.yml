@@ -17,8 +17,15 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck lua5.4
       - name: Shell scripts
         run: |
-          for f in install.sh bin/*; do bash -n "$f"; done
-          shellcheck -S error install.sh bin/*
+          # bin/ holds Python helpers too (orchard-clip): check each file by its shebang
+          sh=(); py=()
+          for f in install.sh bin/*; do
+            [ -f "$f" ] || continue
+            case "$(head -1 "$f")" in *python*) py+=("$f") ;; *) sh+=("$f") ;; esac
+          done
+          for f in "${sh[@]}"; do bash -n "$f"; done
+          shellcheck -S error "${sh[@]}"
+          if [ ${#py[@]} -gt 0 ]; then python3 -c "import ast, sys; [ast.parse(open(f).read(), f) for f in sys.argv[1:]]" "${py[@]}"; fi
       - name: Lua configs
         run: for f in $(git ls-files '*.lua'); do luac5.4 -p "$f"; done
       - name: QML JavaScript
