@@ -370,15 +370,7 @@ PanelWindow {
             anchors.fill: parent
             radius: Math.round(dock.dockH * 0.36)
             color: Theme.dock
-            border.width: 1
-            border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.5)
-            Rectangle {
-                anchors.fill: parent; anchors.margins: -1
-                radius: parent.radius + 1
-                color: "transparent"
-                border.width: 1
-                border.color: Qt.rgba(0, 0, 0, Theme.dark ? 0.5 : 0.1)
-            }
+            Glass { anchors.fill: parent; radius: parent.radius; band: 18 }
         }
 
         Row {

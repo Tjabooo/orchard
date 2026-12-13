@@ -117,17 +117,7 @@ Item {
         anchors.fill: parent
         radius: Theme.menuRadius
         color: Theme.menu
-        border.width: 1
-        border.color: Theme.outline
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: 1
-            radius: parent.radius - 1
-            color: "transparent"
-            border.width: 1
-            border.color: Theme.rim
-            opacity: Theme.dark ? 0.5 : 0.8
-        }
+        Glass { anchors.fill: parent; radius: parent.radius }
     }
 
     Column {

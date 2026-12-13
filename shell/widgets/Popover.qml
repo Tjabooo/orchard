@@ -24,18 +24,8 @@ Item {
         anchors.fill: parent
         radius: root.radius
         color: root.tint
-        border.width: 1
-        border.color: Theme.outline
-        // the bright rim along the top edge that sells the glass
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: 1
-            radius: parent.radius - 1
-            color: "transparent"
-            border.width: 1
-            border.color: Theme.rim
-            opacity: Theme.dark ? 0.45 : 0.9
-        }
+        // Liquid Glass rim, lens band and sheen (Hyprland blurs what is behind)
+        Glass { anchors.fill: parent; radius: parent.radius }
     }
     Item {
         id: inner

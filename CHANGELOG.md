@@ -4,6 +4,10 @@ All notable changes to this project are listed here ([Keep a Changelog](https://
 
 ## [Unreleased]
 
+- Liquid Glass: menus, popovers, notifications and the Dock get a specular rim (lit from the top
+  left and the opposite corner), a lens band along the edge and a faint sheen, from one static
+  shader (`widgets/Glass.qml`, no texture reads, nothing animates). Clearer tints and blur
+  vibrancy 0.40. Reduce Transparency keeps the plain hairline.
 - One Space per screen: `orchard gather` (runs at start) pulls windows from a screen's other
   workspaces onto the one it shows; Super+1…9 / Ctrl+Super+arrows / sideways swipes are gone, so
   switching apps never hops workspaces. Restored windows go back to their own Space and screen.

@@ -41,15 +41,16 @@ Singleton {
     readonly property color textDisabled:  dark ? Qt.rgba(1, 1, 1, 0.25) : Qt.rgba(0, 0, 0, 0.25)
 
     // ---- materials ----------------------------------------------------------------------
-    // Hyprland blurs everything behind these layers; the fill only tints the glass.
+    // Hyprland blurs everything behind these layers; the fill only tints the glass and
+    // widgets/Glass.qml adds the Liquid Glass rim + lens band on top.
     readonly property bool solid: Settings.s.reduceTransparency
     readonly property color menu:        solid ? (dark ? "#2a2a2c" : "#ececec")
-                                               : (dark ? Qt.rgba(0.12, 0.12, 0.13, 0.66) : Qt.rgba(0.97, 0.97, 0.98, 0.70))
+                                               : (dark ? Qt.rgba(0.12, 0.12, 0.13, 0.56) : Qt.rgba(0.97, 0.97, 0.98, 0.60))
     readonly property color popover:     solid ? (dark ? "#2a2a2c" : "#f0f0f0")
-                                               : (dark ? Qt.rgba(0.11, 0.11, 0.12, 0.62) : Qt.rgba(0.96, 0.96, 0.97, 0.62))
+                                               : (dark ? Qt.rgba(0.11, 0.11, 0.12, 0.50) : Qt.rgba(0.96, 0.96, 0.97, 0.52))
     readonly property color hud:         dark ? Qt.rgba(0.10, 0.10, 0.11, 0.62) : Qt.rgba(0.97, 0.97, 0.98, 0.66)
     readonly property color dock:        solid ? (dark ? "#323234" : "#e6e6e6")
-                                               : (dark ? Qt.rgba(0.17, 0.17, 0.18, 0.42) : Qt.rgba(1, 1, 1, 0.32))
+                                               : (dark ? Qt.rgba(0.17, 0.17, 0.18, 0.28) : Qt.rgba(1, 1, 1, 0.20))
     readonly property color module:      dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.55)
     readonly property color moduleHover: dark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.75)
     readonly property color fill:        dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.05)

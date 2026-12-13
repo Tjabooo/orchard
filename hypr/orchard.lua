@@ -143,7 +143,7 @@ hl.config({
             noise             = 0.012,
             contrast          = 1.0,
             brightness        = 1.05,
-            vibrancy          = 0.32,
+            vibrancy          = 0.40,
             vibrancy_darkness = 0.1,
             popups            = true,
             popups_ignorealpha = 0.3,
