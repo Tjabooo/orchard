@@ -24,6 +24,15 @@ FloatingWindow {
     property string pane: Shell.settingsPane
     property var history: []
     function go(p) { if (p !== pane) { history.push(pane); Shell.settingsPane = p } }
+    // Quickshell screens report logical (scaled) size; Hyprland knows the panel's real mode.
+    function nativeRes(s, sep) {
+        const m = Hyprland.monitorFor(s)
+        return m && m.width > 0 ? m.width + sep + m.height : s.width + sep + s.height
+    }
+    function scaledNote(s) {
+        const m = Hyprland.monitorFor(s)
+        return m && m.scale && Math.abs(m.scale - 1) > 0.01 ? "  ·  looks like " + s.width + " × " + s.height + " (" + (+m.scale.toFixed(2)) + "×)" : ""
+    }
     Connections { target: Shell; function onSettingsPaneChanged() { win.pane = Shell.settingsPane } }
 
     readonly property var panes: [
@@ -532,7 +541,7 @@ FloatingWindow {
         id: displaysPane
         Column {
             spacing: 18
-            PaneHeader { glyph: "display"; title: "Displays"; text: Quickshell.screens.map(s => s.name + " · " + s.width + "×" + s.height).join("   ") }
+            PaneHeader { glyph: "display"; title: "Displays"; text: Quickshell.screens.map(s => s.name + " · " + win.nativeRes(s, "×")).join("   ") }
             SGroup {
                 visible: Sys.hasBacklight
                 SRow { label: "Brightness"; last: true
@@ -546,7 +555,7 @@ FloatingWindow {
                         required property var modelData
                         label: modelData.name
                         sub: modelData.model || ""
-                        Text { text: parent.parent.modelData.width + " × " + parent.parent.modelData.height; font.family: Theme.font; font.pixelSize: 13; color: Theme.textSecondary }
+                        Text { text: win.nativeRes(parent.parent.modelData, " × ") + win.scaledNote(parent.parent.modelData); font.family: Theme.font; font.pixelSize: 13; color: Theme.textSecondary }
                     }
                 }
             }
