@@ -7,6 +7,7 @@ import qs.services
 import qs.widgets
 
 // Alt+Tab: big icons on glass, the selected one on a grey tile with its name underneath.
+// Keyboard only: the pointer never picks or moves the selection (a resting cursor used to steal it).
 PanelWindow {
     id: win
     required property ShellScreen modelData
@@ -75,11 +76,6 @@ PanelWindow {
                         source: Apps.iconFor(t.modelData)
                         sourceSize: Qt.size(256, 256)
                         mipmap: true
-                    }
-                    MouseArea {
-                        anchors.fill: parent; hoverEnabled: true
-                        onEntered: Shell.switcherIndex = t.index
-                        onClicked: { Shell.switcherIndex = t.index; Shell.switcherCommit() }
                     }
                 }
             }
