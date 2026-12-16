@@ -11,7 +11,10 @@
 //  - picking a fullscreen app puts the other windows of its workspace behind it: Hyprland draws
 //    every floating window it once allowed over fullscreen above it forever
 //  - an app's own minimise button (xdg set_minimized / X11 iconify) posts the same `minimized`
-//    event a taskbar's request does; Hyprland 0.57 drops the app's request on the floor
+//    event a taskbar's request does; Hyprland 0.57 drops the app's request on the floor. Apps
+//    are told they can minimise (GTK4 greys the button out otherwise)
+//  - an app's own maximise button keeps working after the first click (Chromium/Electron wait
+//    for a state change Hyprland never sends)
 #include <hyprland/src/plugins/PluginAPI.hpp>
 #include <hyprland/src/Compositor.hpp>
 #include <hyprland/src/desktop/view/window/Window.hpp>
@@ -39,6 +42,7 @@
 #include <hyprland/src/xwayland/XWayland.hpp>
 #include <hyprland/src/xwayland/XSurface.hpp>
 #include <hyprland/src/protocols/core/Compositor.hpp>
+#include <hyprland/src/protocols/XDGShell.hpp>
 #include <hyprland/protocols/wlr-layer-shell-unstable-v1.hpp>
 #include <linux/input-event-codes.h>
 #include <xcb/xcb.h>
@@ -357,17 +361,82 @@ namespace {
             showHover(edgeAt(g_pInputManager->getMouseCoordsInternal()));
     }
 
-    // ---- app-requested minimise ----------------------------------------------------------------
+    // ---- app-requested minimise and maximise ---------------------------------------------------
+    // The window's xdg_toplevel and its wl_resource (Hyprland keeps the resource private): the
+    // client's xdg_toplevel resource that belongs to this window. Null for X11 windows.
+    std::pair<SP<CXDGToplevelResource>, wl_resource*> xdgToplevel(const PHLWINDOW& w) {
+        const auto SURFACE = w->resource();
+        if (!SURFACE || !SURFACE->client())
+            return {};
+        struct SFind {
+            PHLWINDOW                w;
+            SP<CXDGToplevelResource> toplevel;
+            wl_resource*             res = nullptr;
+        } find{.w = w};
+        wl_client_for_each_resource(
+            SURFACE->client(),
+            [](wl_resource* r, void* data) -> wl_iterator_result {
+                auto* f = static_cast<SFind*>(data);
+                if (std::string_view{wl_resource_get_class(r)} != "xdg_toplevel")
+                    return WL_ITERATOR_CONTINUE;
+                const auto T = CXDGToplevelResource::fromResource(r);
+                if (!T || T->m_window.lock() != f->w)
+                    return WL_ITERATOR_CONTINUE;
+                f->toplevel = T;
+                f->res      = r;
+                return WL_ITERATOR_STOP;
+            },
+            &find);
+        return {find.toplevel, find.res};
+    }
+
+    // Hyprland 0.57 advertises only fullscreen and maximize in xdg_toplevel.wm_capabilities, so
+    // GTK4 greys out its minimise button and never asks. Advertise minimize too (this plugin
+    // handles the request), then configure so the client applies it.
+    void advertiseMinimize(const PHLWINDOW& w) {
+        const auto [TOPLEVEL, RES] = xdgToplevel(w);
+        if (!TOPLEVEL || !RES || wl_resource_get_version(RES) < 5)
+            return;
+        wl_array caps;
+        wl_array_init(&caps);
+        for (const uint32_t CAP : {XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN, XDG_TOPLEVEL_WM_CAPABILITIES_MAXIMIZE, XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE})
+            *static_cast<uint32_t*>(wl_array_add(&caps, sizeof(uint32_t))) = CAP;
+        wl_resource_post_event(RES, 3, &caps); // xdg_toplevel.wm_capabilities (opcode 3, since v5)
+        wl_array_release(&caps);
+        TOPLEVEL->setSize(TOPLEVEL->m_pendingApply.size); // any configure carries it
+    }
+
+    // Hyprland always tells Wayland apps they're maximised (so they skip their own decorations)
+    // and orchard turns maximise into a plain floating window, so an app that asked to
+    // (un)maximise never sees its state change. Chromium/Electron then waits for it and ignores
+    // every later click. Answer each request with a configure without maximised, then put it
+    // back on the next loop turn (one tick: both in one turn would merge into no change).
+    void pongMaximize(const PHLWINDOW& w) {
+        const auto [TOPLEVEL, RES] = xdgToplevel(w);
+        if (!TOPLEVEL)
+            return;
+        TOPLEVEL->setMaximized(false);
+        g_pEventLoopManager->doLater([WEAK = WP<CXDGToplevelResource>{TOPLEVEL}] {
+            if (const auto T = WEAK.lock(); T && T->good())
+                T->setMaximized(true);
+        });
+    }
+
     void watchState(const PHLWINDOW& w) {
         std::erase_if(g_stateListeners, [](const auto& p) { return p.first.expired(); });
         const PHLWINDOWREF REF = w;
         g_stateListeners.emplace_back(REF, w->backend().m_events.stateRequest.listen([REF](const Desktop::View::SBackendStateRequest& r) {
             const auto W = REF.lock();
-            if (!W || !r.minimized.value_or(false) || !validMapped(W))
+            if (!W || !validMapped(W))
+                return;
+            if (r.maximized.has_value())
+                pongMaximize(W);
+            if (!r.minimized.value_or(false))
                 return;
             IPC::Socket2::sock()->postEvent({.event = "minimized", .data = std::format("{:x},1", reinterpret_cast<uintptr_t>(W.get()))});
             Event::bus()->m_events.window.minimize.emit(W, true);
         }));
+        advertiseMinimize(w);
     }
 
     // ---- X11 _NET_WM_MOVERESIZE --------------------------------------------------------------
@@ -469,7 +538,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     if (g_windowForXID)
         g_clientMessageHook = hook(findFn("handleClientMessage", "CXWM::handleClientMessage("), reinterpret_cast<void*>(&hkHandleClientMessage));
 
-    return {"orchard-snap", "Mac-style window edges and drags for orchard", "orchard", "0.3"};
+    return {"orchard-snap", "Mac-style window edges and drags for orchard", "orchard", "0.4"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
